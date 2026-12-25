@@ -3037,6 +3037,43 @@ function seekPlayerBy(v, delta) {
   } catch (e) {}
 }
 
+// ================= A-B 循环播放（借鉴 Velan 的 A-B loop）=================
+// 状态挂在播放器实例 P 上：P.abLoop = { a: 秒, b: 秒, on: bool }。
+function abLoopState() {
+  if (!P.abLoop) P.abLoop = { a: 0, b: 0, on: false };
+  return P.abLoop;
+}
+function setABPoint(v, which) {
+  const st = abLoopState();
+  const t = Number(v.currentTime);
+  if (!Number.isFinite(t)) return;
+  if (which === 'a') { st.a = t; }
+  else { st.b = t; }
+  if (typeof toast === 'function') {
+    const fmt = (s) => fmtTime(s);
+    if (which === 'a') toast('已设置 A 点：' + fmt(st.a) + (st.b > st.a ? '（B ' + fmt(st.b) + '）' : ''), 2000);
+    else toast('已设置 B 点：' + fmt(st.b) + (st.a < st.b ? '（A ' + fmt(st.a) + '）' : ''), 2000);
+  }
+}
+function toggleABLoop(v) {
+  const st = abLoopState();
+  if (st.b <= st.a || st.a < 0) {
+    if (typeof toast === 'function') toast('请先设置 A、B 两点（暂停时按 A 设起点、B 设终点）', 2600);
+    return;
+  }
+  st.on = !st.on;
+  if (typeof toast === 'function') toast(st.on ? 'A-B 循环已开启' : 'A-B 循环已关闭', 1600);
+}
+// 在播放器 timeupdate 里检测 A-B 循环（见 checkABLoop 调用点）。
+function checkABLoop(v) {
+  const st = P && P.abLoop;
+  if (!st || !st.on || !st.b || st.b <= st.a) return;
+  const t = Number(v.currentTime);
+  if (Number.isFinite(t) && t >= st.b) {
+    try { v.currentTime = st.a; } catch (e) {}
+  }
+}
+
 function playerGestureClamp(value, min, max) {
   const n = Number(value);
   if (!Number.isFinite(n)) return min;
@@ -3168,6 +3205,7 @@ function openPlayer(opts) {
         ${[15, 30, 60, 90].map((m) => `<option value="${m}">${m} 分钟后停止</option>`).join('')}
       </select>
       ${opts.source.kind === 'hls' ? '<select class="pill-btn" id="p-quality" aria-label="HLS 画质" disabled><option value="-1">画质：自动</option></select>' : ''}
+      ${opts.source.kind === 'hls' ? '<select class="pill-btn" id="p-audio" aria-label="音轨" disabled hidden><option value="-1">音轨：默认</option></select>' : ''}
       <button class="pill-btn" id="p-info" aria-controls="p-info-panel" aria-expanded="false">信息</button>
       <button class="pill-btn" id="p-help" aria-controls="p-help-panel" aria-expanded="false">快捷键</button>
     </div>
@@ -3214,7 +3252,7 @@ function openPlayer(opts) {
     </div>
     <div class="skip-panel" id="p-help-panel" hidden>
       <div class="skip-head"><b>播放快捷键</b><button class="ep-close" id="p-help-close">收起</button></div>
-      <div class="skip-tip">空格 / K 播放暂停（等待缓冲时也可暂停） · ← / → 快退快进 5 秒 · ↑ / ↓ 音量 · M 静音 · F 全屏 · Alt + ← / → 上一集 / 下一集 · Esc 关闭（全屏时先退出全屏）。全屏时控制栏 3 秒无操作自动隐藏，移动鼠标、触摸或点击画面即可重新显示；播放中点击画面暂停/继续，双击（连点两下）画面进入/退出全屏。手机 / 平板：左侧上下滑动调亮度，右侧上下滑动调音量，长按画面 2 倍速、松开恢复。输入框、按钮、弹窗与原生视频控件使用自己的按键。</div>
+      <div class="skip-tip">空格 / K 播放暂停（等待缓冲时也可暂停） · ← / → 快退快进 5 秒 · ↑ / ↓ 音量 · M 静音 · F 全屏 · Alt + ← / → 上一集 / 下一集 · 暂停时 , / . 逐帧退/进 · 暂停时 A / B 设循环点，L 开关 A-B 循环 · ⌘K / Ctrl+K 全局搜索 · Esc 关闭（全屏时先退出全屏）。全屏时控制栏 3 秒无操作自动隐藏，移动鼠标、触摸或点击画面即可重新显示；播放中点击画面暂停/继续，双击（连点两下）画面进入/退出全屏。手机 / 平板：左侧上下滑动调亮度，右侧上下滑动调音量，长按画面 2 倍速、松开恢复。输入框、按钮、弹窗与原生视频控件使用自己的按键。</div>
     </div>`;
   if (hasDetail) {
     const initPage = detailPageNow();
@@ -4102,6 +4140,26 @@ function openPlayer(opts) {
       }
     } else if (key === 'f') {
       e.preventDefault(); if (!e.repeat) toggleFs();
+    } else if (key === ',' || key === '.') {
+      // 逐帧微调：暂停时按 , 退一帧 / . 进一帧（借鉴 Velan 的逐帧 seek）。
+      if (v.paused) {
+        e.preventDefault();
+        if (e.repeat) return;
+        const step = key === ',' ? -1 : 1;
+        const frameDur = 1 / 24;
+        try { v.currentTime = Math.max(0, v.currentTime + step * frameDur); } catch (err) {}
+      }
+    } else if (key === 'l') {
+      // A-B 循环开关（借鉴 Velan 的 A-B loop）。
+      e.preventDefault();
+      if (e.repeat) return;
+      toggleABLoop(v);
+    } else if (key === 'a') {
+      // 设置 A 点（A-B 循环起点）。
+      if (v.paused) { e.preventDefault(); if (!e.repeat) setABPoint(v, 'a'); }
+    } else if (key === 'b') {
+      // 设置 B 点（A-B 循环终点）。
+      if (v.paused) { e.preventDefault(); if (!e.repeat) setABPoint(v, 'b'); }
     }
   }, { signal: sig });
 
@@ -4269,6 +4327,7 @@ function openPlayer(opts) {
     if (!v.seeking && !P.autoSeeking) {
       P.lastPos = isFinite(v.currentTime) ? v.currentTime : 0;
     }
+    checkABLoop(v);
   }, { signal: sig });
   v.addEventListener('seeking', () => {
     if (!P.open || P.video !== v) return;
@@ -4404,6 +4463,33 @@ function openPlayer(opts) {
         const hls = new window.Hls(hlsCfg);
         P.hls = hls;
         const activeHls = () => isCurrent() && P.hls === hls && !P.mediaError;
+        // 音轨切换：hls.js 原生 audioTracks，≥2 条时显示音轨选择器。
+        const audioSel = document.getElementById('p-audio');
+        let audioTracksLoaded = false;
+        const renderAudioTracks = () => {
+          if (!audioSel || audioTracksLoaded) return;
+          const tracks = Array.isArray(hls.audioTracks) ? hls.audioTracks : [];
+          if (!tracks.length) return;
+          const labels = tracks.map((t, i) => {
+            const bits = [];
+            if (t.name) bits.push(t.name);
+            else if (t.lang) bits.push(t.lang);
+            if (t.lang && t.name && t.lang !== t.name) bits.push(t.lang);
+            return bits.join(' · ') || ('音轨 ' + (i + 1));
+          });
+          if (labels.length < 2) return;
+          audioSel.innerHTML = '<option value="-1">音轨：默认</option>' + labels.map((lb, i) => `<option value="${i}">${esc(lb)}</option>`).join('');
+          audioSel.disabled = false;
+          audioSel.hidden = false;
+          audioTracksLoaded = true;
+          audioSel.onchange = () => {
+            const idx = Number(audioSel.value);
+            if (!activeHls()) return;
+            try { hls.audioTrack = idx; } catch (e) {}
+          };
+        };
+        hls.on(window.Hls.Events.AUDIO_TRACKS_UPDATED, () => { if (activeHls()) renderAudioTracks(); });
+        hls.on(window.Hls.Events.MANIFEST_PARSED, () => { if (activeHls()) renderAudioTracks(); });
         let warned = false;
         hls.on(window.Hls.Events.MEDIA_ATTACHED, () => {
           if (!activeHls()) return;
@@ -4882,6 +4968,7 @@ function finalizePlayer() {
   P.episodes = [];
   P.episodeIndex = -1;
   P.episodeName = '';
+  P.abLoop = null;
   P.mark = { introSec: 0, outroSec: 0 };
   P.skipIntroDone = false;
   P.skipOutroDone = false;

@@ -4689,3 +4689,15 @@ body.fx-auth-locked #player-root { display: none; }
   .fx-vip-rec-panel .fx-vip-head .sub { flex-basis: auto; text-align: left; margin-left: 0; }
   .fx-vip-mini { flex-basis: 128px; }
 }
+
+/* ===== 全局搜索命令栏（⌘K） ===== */
+.fx-cmd { position: fixed; inset: 0; z-index: 400; }
+.fx-cmd-mask { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+.fx-cmd-panel { position: absolute; top: 16vh; left: 50%; transform: translateX(-50%); width: min(560px, 92vw); background: var(--card, #fff); border: .5px solid var(--border, #ddd); border-radius: 14px; overflow: hidden; }
+.fx-cmd-head { padding: 12px 14px; }
+.fx-cmd-q { width: 100%; font-size: 16px; padding: 10px 12px; }
+.fx-cmd-hint { padding: 0 14px 8px; font-size: 12px; color: var(--muted-foreground, #888); }
+.fx-cmd-body { max-height: 40vh; overflow-y: auto; padding: 4px 8px 10px; }
+.fx-cmd-item { padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.fx-cmd-item:hover { background: var(--muted, #f2f2f2); }
+.fx-cmd-empty { padding: 12px; font-size: 13px; color: var(--muted-foreground, #888); text-align: center; }

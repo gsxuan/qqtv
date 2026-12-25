@@ -924,6 +924,7 @@ func (a *App) registerAPI(mux *http.ServeMux) {
 	// 元数据 / 字幕 / 弹幕 / 离线下载
 	mux.HandleFunc("/api/meta/config", a.handleMetaConfig)
 	mux.HandleFunc("POST /api/meta/enrich", a.handleMetaEnrich)
+	mux.HandleFunc("POST /api/meta/nfo", a.handleNFOExport)
 	mux.HandleFunc("/api/subtitles", a.handleSubtitles)
 	mux.HandleFunc("DELETE /api/subtitles/{id}", a.handleSubtitles)
 	mux.HandleFunc("GET /api/subtitles/file/{id}", a.handleSubtitleFile)

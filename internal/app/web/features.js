@@ -7254,3 +7254,77 @@ fxPwaInit();
 fxSetAuthBlocked(true);
 fxBootAuth('boot');
 
+
+// ================= 全局搜索命令栏（⌘K / Ctrl+K）=================
+// 借鉴 Velan / 小幕 的全局命令栏：一处入口搜片库 / 在线库，回车直达搜索。
+(function () {
+  function fxCmdPaletteHTML() {
+    return `<div id="fx-cmd" class="fx-cmd" hidden>
+      <div class="fx-cmd-mask" data-fx-cmd-close></div>
+      <div class="fx-cmd-panel" role="dialog" aria-modal="true" aria-label="全局搜索">
+        <div class="fx-cmd-head"><input class="input fx-cmd-q" id="fx-cmd-q" type="search" placeholder="搜索片名 / 拼音 / 首字母，回车直达…" autocomplete="off" enterkeyhint="search"></div>
+        <div class="fx-cmd-hint">回车搜索 · Esc 关闭 · ↑↓ 浏览建议</div>
+        <div class="fx-cmd-body" id="fx-cmd-body"></div>
+      </div>
+    </div>`;
+  }
+  let init = false, open = false;
+  function ensure() {
+    if (init) return;
+    init = true;
+    const host = document.createElement('div');
+    host.innerHTML = fxCmdPaletteHTML();
+    document.body.appendChild(host.firstChild);
+    const el = document.getElementById('fx-cmd');
+    const q = document.getElementById('fx-cmd-q');
+    const body = document.getElementById('fx-cmd-body');
+    const close = () => { el.hidden = true; open = false; };
+    el.querySelector('[data-fx-cmd-close]').addEventListener('click', close);
+    q.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { close(); return; }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const v = String(q.value || '').trim();
+        if (v) { close(); if (typeof goSearch === 'function') goSearch(v); }
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { return; }
+      // 输入时拉取建议
+      clearTimeout(q._t);
+      q._t = setTimeout(async () => {
+        const v = String(q.value || '').trim();
+        if (!v) { body.innerHTML = ''; return; }
+        const res = await api('/api/search/suggest?q=' + encodeURIComponent(v));
+        const items = res && Array.isArray(res.items) ? res.items : [];
+        if (items.length) {
+          body.innerHTML = items.slice(0, 8).map((it) => `<div class="fx-cmd-item" data-fx-cmd-open="${esc(it.title || it.titleId || '')}">${esc(it.title || it.titleId || '')}${it.year ? ' <span style="opacity:.6">' + esc(it.year) + '</span>' : ''}</div>`).join('');
+        } else {
+          body.innerHTML = '<div class="fx-cmd-empty">无匹配建议，回车直接搜索</div>';
+        }
+      }, 200);
+    });
+    body.addEventListener('click', (e) => {
+      const it = e.target.closest('[data-fx-cmd-open]');
+      if (!it) return;
+      const v = it.getAttribute('data-fx-cmd-open');
+      close();
+      if (typeof goSearch === 'function') goSearch(v);
+    });
+  }
+  function toggle() {
+    ensure();
+    const el = document.getElementById('fx-cmd');
+    const q = document.getElementById('fx-cmd-q');
+    if (el.hidden) { el.hidden = false; open = true; setTimeout(() => q.focus(), 30); }
+    else { el.hidden = true; open = false; }
+  }
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && String(e.key || '').toLowerCase() === 'k') {
+      // 输入框聚焦时让出默认行为，仅全局唤起。
+      const ae = document.activeElement;
+      if (ae && (ae.isContentEditable || (ae.closest && ae.closest('input, textarea, select')))) return;
+      e.preventDefault();
+      toggle();
+    }
+  });
+})();

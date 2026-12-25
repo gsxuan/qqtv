@@ -453,28 +453,41 @@ func (a *App) handleDanmaku(w http.ResponseWriter, r *http.Request) {
 			if srcURL == "" {
 				tpl := strings.TrimSpace(a.db.GetPlayback().DanmakuAPI)
 				if tpl == "" {
-					writeErr(w, 400, "未配置弹幕接口地址，可在播放设置中填写模板或直接粘贴弹幕 XML/JSON")
+					// 未配置模板接口时，回退到内置公开源（弹弹play）。
+					title := ""
+					if t := a.db.GetTitle(body.TitleID); t != nil {
+						title = t.Title
+					}
+					var derr error
+					items, derr = a.dandanPlayFetch(r.Context(), title, body.Episode)
+					if derr != nil {
+						writeErr(w, 400, "未配置弹幕接口地址，且内置弹弹play 源拉取失败："+derr.Error()+"；可在播放设置中填写模板或直接粘贴弹幕 XML/JSON")
+						return
+					}
+					srcURL = ""
+				} else {
+					title := ""
+					if t := a.db.GetTitle(body.TitleID); t != nil {
+						title = t.Title
+					}
+					srcURL = strings.NewReplacer("{title}", urlQueryEscape(title), "{episode}", urlQueryEscape(body.Episode)).Replace(tpl)
+				}
+			}
+			if srcURL != "" {
+				if !strings.HasPrefix(srcURL, "http://") && !strings.HasPrefix(srcURL, "https://") {
+					writeErr(w, 400, "弹幕地址必须以 http:// 或 https:// 开头")
 					return
 				}
-				title := ""
-				if t := a.db.GetTitle(body.TitleID); t != nil {
-					title = t.Title
+				raw, err := a.xptxHTTPGet(r.Context(), srcURL, nil, 12*time.Second, 4<<20)
+				if err != nil {
+					writeErr(w, 502, "拉取弹幕失败："+err.Error())
+					return
 				}
-				srcURL = strings.NewReplacer("{title}", urlQueryEscape(title), "{episode}", urlQueryEscape(body.Episode)).Replace(tpl)
-			}
-			if !strings.HasPrefix(srcURL, "http://") && !strings.HasPrefix(srcURL, "https://") {
-				writeErr(w, 400, "弹幕地址必须以 http:// 或 https:// 开头")
-				return
-			}
-			raw, err := a.xptxHTTPGet(r.Context(), srcURL, nil, 12*time.Second, 4<<20)
-			if err != nil {
-				writeErr(w, 502, "拉取弹幕失败："+err.Error())
-				return
-			}
-			items = parseDanmakuBody(raw)
-			if len(items) == 0 {
-				writeErr(w, 502, "弹幕内容为空或无法识别（支持 B 站 XML 与 JSON 数组）")
-				return
+				items = parseDanmakuBody(raw)
+				if len(items) == 0 {
+					writeErr(w, 502, "弹幕内容为空或无法识别（支持 B 站 XML 与 JSON 数组）")
+					return
+				}
 			}
 		default:
 			writeErr(w, 400, "缺少弹幕内容")
