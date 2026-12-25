@@ -15,11 +15,18 @@ import (
 	"time"
 )
 
-const (
-	lanDNSListenIP   = "10.0.1.5"
+func lanDNSIPFromEnv() string {
+	if ip := strings.TrimSpace(os.Getenv("QQTV_LAN_DNS_IP")); ip != "" {
+		return ip
+	}
+	return "192.168.1.10"
+}
+
+var (
+	lanDNSListenIP   = lanDNSIPFromEnv()
 	lanDNSPort       = 53
 	lanDNSTCPPort    = 15353
-	lanDNSTestServer = "10.0.1.5:53"
+	lanDNSTestServer = net.JoinHostPort(lanDNSListenIP, "53")
 )
 
 type dnsRecord struct {
@@ -53,12 +60,12 @@ type dnsHelperStatus struct {
 var (
 	dnsLabelRe     = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
 	dnsUpstreamRe  = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$`)
-	dnsErrLoopback = errors.New("上游不能指向本机 DNS 监听地址 10.0.1.5；本机 dnsmasq 请使用 127.0.0.1:53")
+	dnsErrLoopback = fmt.Errorf("上游不能指向本机 DNS 监听地址 %s；本机 dnsmasq 请使用 127.0.0.1:53", lanDNSListenIP)
 )
 
 func defaultDNSConfig() dnsConfig {
 	return dnsConfig{
-		Records:   []dnsRecord{{Domain: "qqtv.qqtk.i234.me", IP: "10.0.1.5"}},
+		Records:   []dnsRecord{{Domain: "qqtv.local", IP: lanDNSListenIP}},
 		Upstreams: []string{"127.0.0.1:53", "223.5.5.5:53", "223.6.6.6:53", "119.29.29.29:53"},
 		TTL:       60,
 	}

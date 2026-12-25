@@ -57,7 +57,7 @@ const FX_ADMIN_TABS = [
   { id: 'security', label: '安全与访问', desc: '登录、API Token、CORS 与流控' },
   { id: 'sites', label: '源站管理', desc: '启停、置顶、权重与健康度' },
   { id: 'adblock', label: '广告净化', desc: 'HLS 广告过滤与分片缓存' },
-  { id: 'dns', label: '内网 DNS', desc: '10.0.1.5 域名记录与上游 DNS' },
+  { id: 'dns', label: '内网 DNS', desc: '内网域名记录与上游 DNS' },
   { id: 'meta', label: '元数据刮削', desc: 'TMDB 刮削与模糊匹配' },
   { id: 'notify', label: '通知 Webhook', desc: '追更与任务通知' },
   { id: 'ops', label: '运维与备份', desc: '备份恢复、日志、指标与缓存' },
@@ -3834,8 +3834,8 @@ function fxAdminPanelHTML(tab, data) {
 function fxDNSRecordRowHTML(rec) {
   rec = rec || {};
   return `<div class="fx-dns-row">
-    <input class="input" data-dns-domain placeholder="域名，如 qqtv.qqtk.i234.me 或 *.example.com" value="${esc(rec.domain || '')}" spellcheck="false" autocomplete="off" aria-label="域名">
-    <input class="input" data-dns-ip placeholder="IPv4，如 10.0.1.5" value="${esc(rec.ip || '')}" spellcheck="false" autocomplete="off" aria-label="IPv4 地址">
+    <input class="input" data-dns-domain placeholder="域名，如 qqtv.qqtv.local 或 *.example.com" value="${esc(rec.domain || '')}" spellcheck="false" autocomplete="off" aria-label="域名">
+    <input class="input" data-dns-ip placeholder="IPv4，如 192.168.1.10" value="${esc(rec.ip || '')}" spellcheck="false" autocomplete="off" aria-label="IPv4 地址">
     <button type="button" class="btn small danger" data-fx-admin="dns-del-row" aria-label="删除这条记录">删除</button>
   </div>`;
 }
@@ -3850,7 +3850,7 @@ function fxDNSPanelHTML(data) {
   const applied = !!data.applied;
   const status = data.status || {};
   const stats = status.stats || {};
-  const listenAddr = data.listenAddress || '10.0.1.5';
+  const listenAddr = data.listenAddress || '192.168.1.10';
   const listenPort = data.listenPort || 53;
   const tcpPort = data.tcpPort || 15353;
   const rows = records.map((rec) => fxDNSRecordRowHTML(rec)).join('');
@@ -3874,7 +3874,7 @@ function fxDNSPanelHTML(data) {
   </section>
   <section class="panel">
     <h3>自定义解析记录</h3>
-    <p class="help" style="margin-top:0">支持精确域名（如 <code>qqtv.qqtk.i234.me</code>）和通配子域名（如 <code>*.qqtk.i234.me</code>）。自定义记录优先于上游 DNS，修改保存后约 1 秒生效。</p>
+    <p class="help" style="margin-top:0">支持精确域名（如 <code>qqtv.qqtv.local</code>）和通配子域名（如 <code>*.qqtv.local</code>）。自定义记录优先于上游 DNS，修改保存后约 1 秒生效。</p>
     <div class="fx-dns-rows" id="fx-dns-rows">${rows || '<div class="fx-inline-note" id="fx-dns-empty">暂无自定义记录，所有域名都会转发到上游。</div>'}</div>
     <div class="row-btns"><button type="button" class="btn small" data-fx-admin="dns-add-row">添加记录</button></div>
   </section>
@@ -3889,7 +3889,7 @@ function fxDNSPanelHTML(data) {
     <h3>测试解析</h3>
     <p class="help" style="margin-top:0">向内网 DNS 发送一次真实查询，便于确认域名的解析结果。</p>
     <div class="fx-dns-test-row">
-      <input class="input" id="fx-dns-test-domain" placeholder="例如 qqtv.qqtk.i234.me" spellcheck="false" autocomplete="off">
+      <input class="input" id="fx-dns-test-domain" placeholder="例如 qqtv.qqtv.local" spellcheck="false" autocomplete="off">
       <button type="button" class="btn small" data-fx-admin="dns-test">测试解析</button>
     </div>
     <div class="fx-inline-note" id="fx-dns-test-result">输入域名后点击测试，结果会显示解析记录与耗时。</div>

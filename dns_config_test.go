@@ -15,15 +15,15 @@ import (
 func TestNormalizeDNSConfig(t *testing.T) {
 	cfg, err := normalizeDNSConfig(dnsConfig{
 		Records: []dnsRecord{
-			{Domain: " QqTV.QQTK.i234.me. ", IP: "10.0.1.5"},
-			{Domain: "*.LAN", IP: "10.0.1.5"},
+			{Domain: " QqTV.QQTV.LOCAL. ", IP: "192.168.1.5"},
+			{Domain: "*.LAN", IP: "192.168.1.5"},
 		},
 		Upstreams: []string{"127.0.0.1:53", "223.5.5.5", "223.5.5.5:53", "192.168.1.1#5353"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.TTL != 60 || len(cfg.Records) != 2 || cfg.Records[0].Domain != "qqtv.qqtk.i234.me" || cfg.Records[1].Domain != "*.lan" {
+	if cfg.TTL != 60 || len(cfg.Records) != 2 || cfg.Records[0].Domain != "qqtv.qqtv.local" || cfg.Records[1].Domain != "*.lan" {
 		t.Fatalf("unexpected records: %+v", cfg)
 	}
 	if got := strings.Join(cfg.Upstreams, ","); got != "127.0.0.1:53,223.5.5.5:53,192.168.1.1:5353" {
@@ -31,11 +31,11 @@ func TestNormalizeDNSConfig(t *testing.T) {
 	}
 
 	bad := []dnsConfig{
-		{Records: []dnsRecord{{Domain: "bad domain", IP: "10.0.1.5"}}, Upstreams: []string{"223.5.5.5:53"}, TTL: 60},
+		{Records: []dnsRecord{{Domain: "bad domain", IP: "192.168.1.5"}}, Upstreams: []string{"223.5.5.5:53"}, TTL: 60},
 		{Records: []dnsRecord{{Domain: "nas.lan", IP: "300.1.1.1"}}, Upstreams: []string{"223.5.5.5:53"}, TTL: 60},
-		{Records: []dnsRecord{{Domain: "nas.lan", IP: "10.0.1.5"}, {Domain: "NAS.LAN", IP: "10.0.1.6"}}, Upstreams: []string{"223.5.5.5:53"}, TTL: 60},
+		{Records: []dnsRecord{{Domain: "nas.lan", IP: "192.168.1.5"}, {Domain: "NAS.LAN", IP: "192.168.1.6"}}, Upstreams: []string{"223.5.5.5:53"}, TTL: 60},
 		{Records: nil, Upstreams: nil, TTL: 60},
-		{Records: nil, Upstreams: []string{"10.0.1.5:53"}, TTL: 60},
+		{Records: nil, Upstreams: []string{lanDNSListenIP + ":53"}, TTL: 60},
 		{Records: nil, Upstreams: []string{"127.0.0.1:15353"}, TTL: 60},
 		{Records: nil, Upstreams: []string{"223.5.5.5:53"}, TTL: 5},
 		{Records: nil, Upstreams: []string{"223.5.5.5:53"}, TTL: 4000},
@@ -70,7 +70,7 @@ func TestDNSConfigAPIAndStatus(t *testing.T) {
 	}
 
 	view := getDNS()
-	if view["listenAddress"] != "10.0.1.5" || view["running"] != false || view["listenPort"].(float64) != 53 {
+	if view["listenAddress"] != lanDNSListenIP || view["running"] != false || view["listenPort"].(float64) != 53 {
 		t.Fatalf("unexpected initial view: %v", view)
 	}
 	cfg := view["config"].(map[string]any)
@@ -78,7 +78,7 @@ func TestDNSConfigAPIAndStatus(t *testing.T) {
 		t.Fatalf("unexpected default config: %v", cfg)
 	}
 
-	w := postDNS(`{"records":[{"domain":"NAS.LAN.","ip":"10.0.1.5"},{"domain":"*.qqtk.i234.me","ip":"10.0.1.8"}],"upstreams":["127.0.0.1:53","223.5.5.5"],"ttl":120}`)
+	w := postDNS(`{"records":[{"domain":"NAS.LAN.","ip":"192.168.1.5"},{"domain":"*.qqtv.local","ip":"192.168.1.8"}],"upstreams":["127.0.0.1:53","223.5.5.5"],"ttl":120}`)
 	if w.Code != 200 {
 		t.Fatalf("POST valid status=%d body=%s", w.Code, w.Body.String())
 	}
@@ -95,8 +95,8 @@ func TestDNSConfigAPIAndStatus(t *testing.T) {
 	}
 
 	before := string(data)
-	bad := postDNS(`{"records":[{"domain":"nas.lan","ip":"10.0.1.5"}],"upstreams":["10.0.1.5:53"],"ttl":60}`)
-	if bad.Code != http.StatusBadRequest || !strings.Contains(bad.Body.String(), "10.0.1.5") {
+	bad := postDNS(`{"records":[{"domain":"nas.lan","ip":"` + lanDNSListenIP + `"}],"upstreams":["` + lanDNSListenIP + `:53"],"ttl":60}`)
+	if bad.Code != http.StatusBadRequest || !strings.Contains(bad.Body.String(), lanDNSListenIP) {
 		t.Fatalf("loop upstream not rejected: %d %s", bad.Code, bad.Body.String())
 	}
 	after, _ := os.ReadFile(a.dnsConfigPath())
@@ -105,7 +105,7 @@ func TestDNSConfigAPIAndStatus(t *testing.T) {
 	}
 
 	status := dnsHelperStatus{
-		OK: true, Service: "qqtv-lan-dns", ListenHost: "10.0.1.5", ListenPort: 53, TCPPort: 15353,
+		OK: true, Service: "qqtv-lan-dns", ListenHost: lanDNSListenIP, ListenPort: 53, TCPPort: 15353,
 		UpdatedAt: time.Now().UTC().Format(time.RFC3339),
 		Records:   saved.Records, Upstreams: saved.Upstreams, TTL: saved.TTL,
 		Stats: map[string]int{"queries": 7, "localHits": 3},
@@ -126,7 +126,7 @@ func TestDNSConfigAPIAndStatus(t *testing.T) {
 		t.Fatalf("stats missing: %v", st)
 	}
 
-	status.Records = []dnsRecord{{Domain: "other.lan", IP: "10.0.1.9"}}
+	status.Records = []dnsRecord{{Domain: "other.lan", IP: "192.168.1.9"}}
 	status.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 	statusData, _ = json.Marshal(status)
 	_ = os.WriteFile(a.dnsStatusPath(), statusData, 0644)
@@ -163,15 +163,15 @@ func TestQueryDNSAReplies(t *testing.T) {
 			0x00, 0x01, 0x00, 0x01,
 			0x00, 0x00, 0x00, 0x3c,
 			0x00, 0x04,
-			10, 0, 1, 5,
+			192, 168, 1, 10,
 		)
 		_, _ = pc.WriteTo(resp, addr)
 	}()
-	answers, rcode, ms, err := queryDNSA(pc.LocalAddr().String(), "qqtv.qqtk.i234.me")
+	answers, rcode, ms, err := queryDNSA(pc.LocalAddr().String(), "qqtv.qqtv.local")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rcode != 0 || len(answers) != 1 || answers[0] != "A 10.0.1.5" || ms < 0 {
+	if rcode != 0 || len(answers) != 1 || answers[0] != "A 192.168.1.10" || ms < 0 {
 		t.Fatalf("answers=%v rcode=%d ms=%d", answers, rcode, ms)
 	}
 	if got := dnsRcodeText(3); got != "NXDOMAIN" {

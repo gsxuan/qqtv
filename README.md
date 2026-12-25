@@ -5,6 +5,7 @@
 - **零第三方依赖**：仅 Go 标准库，`go build` 即得可执行文件（前端资源通过 `//go:embed web` 内嵌）。
 - **数据自持**：所有配置与数据都在 `-root` 目录下，方便备份和迁移。
 - **仅用于你有权访问的内容源**，请遵守当地法律法规与内容版权。
+- 第三方组件许可与致谢见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 ## 快速开始
 
@@ -25,9 +26,10 @@ docker compose up -d --build
 ```
 
 - 默认把 `./data` 挂载到容器 `/data`，包含 `store.json`、`media/`、`skills/`、`data/`、`backups/`。
-- NAS 示例：把 `docker-compose.yml` 中的 `./data:/data` 改为 `/volume1/homes/think/qqtv:/data`。
+- NAS 示例：把 `docker-compose.yml` 中的 `./data:/data` 改为 `/volume1/homes/<你的用户名>/qqtv:/data`。
 - 需要 DLNA 投屏（SSDP 组播发现）时改用 `network_mode: host`。
 - 若之前用旧版二进制品部署过，可将 NAS 上的 `bin/qqtv` 替换为新二进制，或直接用上面的镜像部署。
+- 内网 DNS 助手默认监听 `192.168.1.10`；如需自定义，可设置环境变量 `QQTV_LAN_DNS_IP`（Python 版对应 `QQTV_DNS_LISTEN_HOST`），并在「设置 → 内网 DNS」中修改默认域名记录。
 
 ## 配置项（命令行）
 

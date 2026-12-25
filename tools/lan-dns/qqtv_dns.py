@@ -9,7 +9,7 @@ import struct
 import time
 from datetime import datetime, timezone
 
-LISTEN_HOST = os.environ.get("QQTV_DNS_LISTEN_HOST", "10.0.1.5")
+LISTEN_HOST = os.environ.get("QQTV_DNS_LISTEN_HOST", "192.168.1.10")
 LISTEN_PORT = int(os.environ.get("QQTV_DNS_LISTEN_PORT", "53"))
 TCP_PORT = int(os.environ.get("QQTV_DNS_TCP_PORT", "15353"))
 CONFIG_PATH = os.environ.get("QQTV_DNS_CONFIG", "/app/config.json")
@@ -18,7 +18,7 @@ POLL_SECONDS = 1.0
 HEARTBEAT_SECONDS = 5.0
 DEFAULT_UPSTREAMS = ["127.0.0.1:53", "223.5.5.5:53", "223.6.6.6:53", "119.29.29.29:53"]
 DEFAULT_CONFIG = {
-    "records": [{"domain": "qqtv.qqtk.i234.me", "ip": "10.0.1.5"}],
+    "records": [{"domain": "qqtv.local", "ip": LISTEN_HOST}],
     "upstreams": list(DEFAULT_UPSTREAMS),
     "ttl": 60,
 }

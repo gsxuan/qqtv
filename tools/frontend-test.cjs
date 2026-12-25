@@ -3331,8 +3331,8 @@ test('sites admin marks ad resources and offers one-click toggles', () => {
 test('DNS admin page shows status, records, upstreams and wires config/test APIs', async () => {
   const f = frontend();
   const html = f.ctx.fxDNSPanelHTML({
-    listenAddress: '10.0.1.5', listenPort: 53, tcpPort: 15353, running: true, applied: false,
-    config: { records: [{ domain: 'nas.<bad>.lan', ip: '10.0.1.5' }, { domain: '*.qqtk.i234.me', ip: '10.0.1.8' }], upstreams: ['127.0.0.1:53', '223.5.5.5:53'], ttl: 90 },
+    listenAddress: '192.168.1.5', listenPort: 53, tcpPort: 15353, running: true, applied: false,
+    config: { records: [{ domain: 'nas.<bad>.lan', ip: '192.168.1.5' }, { domain: '*.qqtv.local', ip: '192.168.1.8' }], upstreams: ['127.0.0.1:53', '223.5.5.5:53'], ttl: 90 },
     status: { updatedAt: new Date().toISOString(), stats: { queries: 12, localHits: 4 } },
   });
   assert.match(html, /10\.0\.1\.5:53/);

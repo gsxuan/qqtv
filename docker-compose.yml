@@ -20,7 +20,7 @@ services:
       # 数据根目录：包含 store.json、media/（本地视频）、skills/（资源与直播配置）、
       # data/（收藏/追更/字幕/弹幕/下载等分片存储）、backups/（自动备份）。
       # 群晖 / 威联通等 NAS 建议改成绝对路径，例如：
-      #   - /volume1/homes/think/qqtv:/data
+      #   - /volume1/homes/<你的用户名>/qqtv:/data
       - ./data:/data
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8787/api/health"]
