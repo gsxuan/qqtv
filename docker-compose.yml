@@ -1,0 +1,32 @@
+# QQTV 自托管部署样板
+# 用法：docker compose up -d --build    （数据会持久化到下面的 data 目录）
+
+services:
+  qqtv:
+    build: .
+    image: qqtv:latest
+    container_name: qqtv
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    user: "${QQTV_UID:-1000}:${QQTV_GID:-1000}"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      - TZ=Asia/Shanghai
+    volumes:
+      # 数据根目录：包含 store.json、media/（本地视频）、skills/（资源与直播配置）、
+      # data/（收藏/追更/字幕/弹幕/下载等分片存储）、backups/（自动备份）。
+      # 群晖 / 威联通等 NAS 建议改成绝对路径，例如：
+      #   - /volume1/homes/think/qqtv:/data
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8787/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    # 需要投屏（DLNA/SSDP）时使用 host 网络，让组播发现能穿透容器（此时 ports 可删除）：
+    # network_mode: host

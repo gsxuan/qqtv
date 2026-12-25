@@ -1,0 +1,15 @@
+# 数据目录（store.json / media / skills / data / backups）
+data/
+# 本地构建产物
+dist/
+tools/xptv-runner/node_modules/
+tools/xptv-runner/.cache/
+# 测试与临时目录
+.smoke/
+.tmp*/
+.tmptest/
+.workbuddy/
+*.exe
+*.exe~
+*.log
+*.zip

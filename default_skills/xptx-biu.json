@@ -1,0 +1,8 @@
+{
+  "id": "xptx-biu",
+  "name": "XPTX biu 扩展源",
+  "description": "来自 Yswag/xptv-extensions 的 biu 订阅集合（含 XPTX JS 扩展 type 3，由内置 Node.js 运行器执行 search / getTracks / getPlayinfo）。用于「搜片对比」；其中成人站点默认全部过滤，确认合规后可在设置页开启「允许成人源」。",
+  "type": "xptx",
+  "url": "https://ghp.xptvhelper.link/https://raw.githubusercontent.com/Yswag/xptv-extensions/refs/heads/main/subs/biu.json",
+  "timeoutSec": 15
+}

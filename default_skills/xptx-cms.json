@@ -1,0 +1,8 @@
+{
+  "id": "xptx-cms",
+  "name": "XPTX CMS 源",
+  "description": "来自 XPTV 社区的 CMS 资源集合（以 macCMS JSON API 站点为主），用于「搜片对比」：直连检索片名并按片名归并多站点结果，解析线路后生成多源动态影片。成人源默认过滤，可在设置页单独开启。",
+  "type": "xptx",
+  "url": "https://ghp.xptvhelper.link/https://raw.githubusercontent.com/fangkuia/XPTV/main/CMS/XPTV.json",
+  "timeoutSec": 12
+}

@@ -1,0 +1,22 @@
+# Build artifacts and release binaries
+dist/
+*.exe
+*.test
+*.out
+
+# Runtime data, backups and caches
+data/
+store.json
+*.zip
+*.log
+*.cookies
+.cache/
+
+# Dependencies
+node_modules/
+
+# IDE / agent workspace data
+.workbuddy/
+.idea/
+.vscode/
+.DS_Store

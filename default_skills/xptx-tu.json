@@ -1,0 +1,8 @@
+{
+  "id": "xptx-tu",
+  "name": "XPTX 兔源精选",
+  "description": "来自 xiaobaitulele/xptv「兔源」整合订阅（33 个 XPTX JS 扩展 type 3：爱电影、瓜子、飞快TV、123TV、美剧2046、网飞猫、低端影视、LIBVIO、北觅影视、剧踪、枫叶影院、次元城动漫等），由内置 Node.js 运行器执行搜索、查线路与取播放地址；用于「搜片对比」，设置页可单独开关。",
+  "type": "xptx",
+  "url": "https://ghp.xptvhelper.link/https://raw.githubusercontent.com/xiaobaitulele/xptv/main/main/all.json",
+  "timeoutSec": 15
+}

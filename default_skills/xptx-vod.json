@@ -1,0 +1,8 @@
+{
+  "id": "xptx-vod",
+  "name": "XPTX VOD 源",
+  "description": "来自 XPTV 社区的 VOD 资源集合（macCMS 站点与 XPTX JS 扩展混合），用于「搜片对比」：同一影片按片名归并后展示多个来源站，可一键生成多源动态影片并测速对比。成人源默认过滤，可在设置页单独开启。",
+  "type": "xptx",
+  "url": "https://ghp.xptvhelper.link/https://raw.githubusercontent.com/fangkuia/XPTV/main/VOD/XPTV.json",
+  "timeoutSec": 12
+}

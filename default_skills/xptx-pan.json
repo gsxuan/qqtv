@@ -1,0 +1,8 @@
+{
+  "id": "xptx-pan",
+  "name": "XPTX 网盘 PAN 源",
+  "description": "来自 XPTV 社区的网盘（PAN）与短剧资源集合（25 个 XPTX JS 扩展 type 3，涵盖网盘搜索、短剧、动漫与影视站），由内置 Node.js 运行器执行搜索、查线路与取播放地址。用于「搜片对比」，成人源默认过滤，可在设置页开启。",
+  "type": "xptx",
+  "url": "https://ghp.xptvhelper.link/https://raw.githubusercontent.com/fangkuia/XPTV/main/VOD/pan.json",
+  "timeoutSec": 15
+}
