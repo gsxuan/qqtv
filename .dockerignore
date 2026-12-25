@@ -4,6 +4,8 @@ data/
 dist/
 tools/xptv-runner/node_modules/
 tools/xptv-runner/.cache/
+internal/app/tools/xptv-runner/node_modules/
+internal/app/tools/xptv-runner/.cache/
 # 测试与临时目录
 .smoke/
 .tmp*/

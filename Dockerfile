@@ -2,12 +2,7 @@
 # ---- build stage ----
 FROM golang:1.27-alpine AS build
 WORKDIR /src
-COPY go.mod ./
-COPY *.go ./
-COPY vip_defaults.json ./
-COPY web ./web
-COPY default_skills ./default_skills
-COPY tools/xptv-runner/dist/runner.cjs ./tools/xptv-runner/dist/runner.cjs
+COPY . ./
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags "-s -w" -o /out/qqtv .
 
 # ---- runtime stage ----

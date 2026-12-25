@@ -1,25 +1,68 @@
+<div align="center">
+
+<img src="internal/app/web/icons/icon-192.png" alt="QQTV logo" width="96" height="96">
+
 # QQTV
 
-单文件 Go 自托管影视聚合播放器：片库 + 多源搜索比价 + AI 推荐与看点 + 直播 IPTV + 追更收藏 + 离线下载 + 弹幕字幕 + TV 遥控 / DLNA 投屏 + 功能开关。
+**单文件 · 自托管 · 影视聚合播放器**
 
-- **零第三方依赖**：仅 Go 标准库，`go build` 即得可执行文件（前端资源通过 `//go:embed web` 内嵌）。
-- **数据自持**：所有配置与数据都在 `-root` 目录下，方便备份和迁移。
-- **仅用于你有权访问的内容源**，请遵守当地法律法规与内容版权。
-- 第三方组件许可与致谢见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+纯 Go 写成的个人影视聚合中枢：多源搜索比价、AI 推荐、直播 IPTV、追更收藏、离线下载、弹幕字幕、DLNA 投屏。一个 `go build`，单文件部署。
 
-## 快速开始
+[![GitHub stars](https://img.shields.io/github/stars/gsxuan/qqtv?style=flat-square&logo=github)](https://github.com/gsxuan/qqtv/stargazers)
+[![GitHub last commit](https://img.shields.io/github/last-commit/gsxuan/qqtv?style=flat-square)](https://github.com/gsxuan/qqtv/commits/main)
+[![Go Version](https://img.shields.io/badge/Go-1.22%2B-00ADD8?style=flat-square&logo=go)](https://go.dev/)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
+
+</div>
+
+> **零第三方运行时依赖** —— 仅 Go 标准库，前端资源通过 `//go:embed` 内嵌，编译出一个 ~20MB 可执行文件即可在 Linux / macOS / Windows / NAS 上运行。
+
+---
+
+## ✨ 核心亮点
+
+| 亮点 | 说明 |
+| --- | --- |
+| 🚀 **单文件零依赖** | 仅 Go 标准库，编译即得可执行文件，前端已内嵌 |
+| 🔍 **多源聚合搜索** | 渐进式 SSE 搜索，同名结果合并卡片，换源不断档 |
+| ⚡ **实测带宽优选** | 真实下载测速 + 画质/速度评分，自动选出最快源 |
+| 🛡️ **源健康度治理** | 三级检测（可搜/可解/可播）+ 阶梯退避 + 手动熔断 |
+| 🤖 **AI 深度集成** | 相似推荐（带理由+匹配度+品味画像）、看点、选源建议 |
+| 📺 **直播 IPTV** | M3U/TXT/JSON 直播源、EPG 节目单、回看、多线路 |
+| ⏬ **离线下载** | 多线程 HLS 合并、直链 MP4、断点续传、去广告 |
+| 💬 **弹幕字幕** | B 站弹幕（按点赞排序）、外挂字幕、跳过片头片尾 |
+| 📱 **多端同步** | 多用户账号，收藏/追更/进度/历史跨设备同步 |
+| 📡 **投屏遥控** | DLNA/SSDP 投屏 + TV 模式手机遥控 |
+
+---
+
+## 📸 界面预览
+
+| 首次设置 | 首页 | 设置面板 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/01-setup.png" width="320" alt="首次设置"> | <img src="docs/screenshots/02-home.png" width="320" alt="首页"> | <img src="docs/screenshots/03-settings.png" width="320" alt="设置面板"> |
+
+---
+
+## 📈 Star 趋势
+
+[![Star History Chart](https://api.star-history.com/svg?repos=gsxuan/qqtv&type=Date)](https://star-history.com/#gsxuan/qqtv&Date)
+
+---
+
+## 🚀 快速开始
 
 ```bash
-# 1. 编译（Go 1.22+）
+# 1. 编译（需 Go 1.22+）
 go build -o qqtv .
 
-# 2. 运行（默认监听 :8787，数据目录为当前目录）
+# 2. 运行（默认监听 :8787，数据目录为 ./data）
 ./qqtv -addr :8787 -root ./data
 ```
 
-浏览器打开 `http://<主机IP>:8787`。首次使用可在「设置 → 资源与源站 / 资源 Skills」中添加资源，或直接导入 TVBox / XPTX 配置。
+浏览器打开 `http://<主机IP>:8787`，首次进入会引导设置管理员账号。之后可在「设置 → 资源与源站」添加资源，或直接导入 TVBox / XPTX 配置。
 
-## Docker / NAS 部署
+### Docker / NAS 部署
 
 ```bash
 docker compose up -d --build
@@ -28,19 +71,47 @@ docker compose up -d --build
 - 默认把 `./data` 挂载到容器 `/data`，包含 `store.json`、`media/`、`skills/`、`data/`、`backups/`。
 - NAS 示例：把 `docker-compose.yml` 中的 `./data:/data` 改为 `/volume1/homes/<你的用户名>/qqtv:/data`。
 - 需要 DLNA 投屏（SSDP 组播发现）时改用 `network_mode: host`。
-- 若之前用旧版二进制品部署过，可将 NAS 上的 `bin/qqtv` 替换为新二进制，或直接用上面的镜像部署。
-- 内网 DNS 助手默认监听 `192.168.1.10`；如需自定义，可设置环境变量 `QQTV_LAN_DNS_IP`（Python 版对应 `QQTV_DNS_LISTEN_HOST`），并在「设置 → 内网 DNS」中修改默认域名记录。
+- 内网 DNS 助手默认监听 `192.168.1.10`，可用环境变量 `QQTV_LAN_DNS_IP` 覆盖。
 
-## 配置项（命令行）
+### 命令行参数
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `-addr` | `:8787` | 监听地址 |
 | `-root` | `.` | 数据根目录（`store.json`、`media/`、`skills/` 等） |
 
-其它运行期配置都在网页「设置」中完成。
+其余运行期配置均在网页「设置」中完成。
 
-## 功能概览
+---
+
+## 🏗️ 项目结构
+
+```
+qqtv/
+├── main.go               # 入口（调用 internal/app.Main）
+├── internal/
+│   └── app/              # 全部业务代码（package app）
+│       ├── web/          # 内嵌前端（app.js / features.js / fx-sharpen.js 等）
+│       ├── default_skills/  # 内置默认资源 Skill
+│       ├── tools/        # xptv-runner（JS 扩展源运行时）等
+│       ├── store.go      # 数据层（DB、类型、持久化）
+│       ├── xptv.go       # XPTX 源站聚合
+│       ├── health.go     # 源健康度治理
+│       ├── speedtest.go  # 实测带宽优选
+│       ├── stats.go      # 播放统计报表
+│       ├── thumbnails.go # 进度条缩略图
+│       ├── localize.go   # 繁简转换与片名桥接
+│       └── ...           # ai / gateway / live / vip / quark / drama 等模块
+├── docs/screenshots/     # 界面截图
+├── Dockerfile
+└── docker-compose.yml
+```
+
+> 根目录刻意保持精简：仅保留入口与部署文件，全部业务代码收敛在 `internal/app/` 单一包内。
+
+---
+
+## 🎯 功能概览
 
 ### 播放与搜索
 - 首页片库筛选：类型 / 地区 / 年份 / 最低评分 / 排序；模糊搜索片名。
@@ -146,3 +217,24 @@ data/
 | `POST /api/vip/resolve` | 按指定线路解析影片页链接（直链/自定义线路场景） |
 
 更多接口可在「设置」各面板中直接操作，无需手动调用。
+
+---
+
+## 📄 开源协议
+
+本项目采用 [MIT License](LICENSE)。第三方组件许可与致谢见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+
+> **合规声明**：本项目仅做入口聚合与公开接口调用，不破解、不绕过鉴权、不托管任何影视资源。请仅对你有权访问的内容源使用，遵守当地法律法规与内容版权规定。
+
+## 🙏 致谢
+
+本项目参考/使用了以下优秀项目（详见 THIRD-PARTY-NOTICES）：
+
+- [iodefog/VipVideo](https://github.com/iodefog/VipVideo)（MIT）— 站点目录与解析线路
+- [mozillazg/pinyin-data](https://github.com/mozillazg/pinyin-data)（MIT）— 拼音数据
+- [video-dev/hls.js](https://github.com/video-dev/hls.js)（Apache-2.0）— HLS 播放内核
+- [skip2/go-qrcode](https://github.com/skip2/go-qrcode)（MIT）— 二维码生成
+
+## 🤝 参与贡献
+
+欢迎提交 Issue 与 Pull Request。提交前请确保 `go build ./...`、`go vet ./...`、`go test ./...` 全部通过。
