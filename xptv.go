@@ -76,6 +76,13 @@ type xptxSiteHealth struct {
 	TotalOK   int
 	TotalFail int
 	Blocked   bool
+	// 三级健康度：可搜 / 可解 / 可播。
+	Stage       string    // search | resolve | play（当前健康层级）
+	StageFails  int       // 当前层级连续失败次数
+	StageFailAt time.Time // 当前层级最近失败时间
+	LongDown    bool      // 长期不可用（人工确认或长期失败）
+	LongDownAt  time.Time // 标记长期不可用的时间
+	ManualHold  bool      // 手动熔断（人工停用，不自动恢复）
 }
 
 const (
@@ -155,6 +162,16 @@ const (
 	xptxSearchCacheTTL   = 90 * time.Second
 	xptxFailSkipWindow   = 10 * time.Minute
 	xptxFailSlowWindow   = 5 * time.Minute
+
+	// 阶梯退避：连续失败后按层级逐步延长停用窗口。
+	xptxBackoffTier1 = 30 * time.Minute  // 短期：临时抖动
+	xptxBackoffTier2 = 24 * time.Hour   // 中期：反复失败
+	xptxBackoffLong  = 7 * 24 * time.Hour // 长期：接近判定不可用
+
+	// 各级退避所需的连续失败阈值。
+	xptxTier1FailThreshold = 2
+	xptxTier2FailThreshold = 4
+	xptxLongFailThreshold  = 8
 )
 
 // siteSearchTimeout returns the per-site search budget and whether to skip it
@@ -164,20 +181,19 @@ func (a *App) siteSearchTimeout(site *XptxSite) (int, bool) {
 	if sec <= 0 || sec > xptxSearchTimeoutSec {
 		sec = xptxSearchTimeoutSec
 	}
+	now := time.Now()
 	a.xptx.mu.RLock()
 	h := a.xptx.health[site.Key]
-	var fails int
-	var lastFail time.Time
-	if h != nil {
-		fails, lastFail = h.Fails, h.LastFail
-	}
 	a.xptx.mu.RUnlock()
-	if fails > 0 && !lastFail.IsZero() {
-		age := time.Since(lastFail)
-		if fails >= 2 && age < xptxFailSkipWindow {
-			return 0, true
-		}
-		if fails >= 1 && age < xptxFailSlowWindow && sec > xptxSearchTimeoutMin {
+
+	// 阶梯退避：手动熔断 / 长期不可用 / 多级跳过。
+	if skip, _ := siteHealthSkip(h, now); skip {
+		return 0, true
+	}
+
+	if h != nil && h.Fails > 0 && !h.LastFail.IsZero() {
+		age := now.Sub(h.LastFail)
+		if h.Fails >= 1 && age < xptxFailSlowWindow && sec > xptxSearchTimeoutMin {
 			sec = xptxSearchTimeoutMin
 		}
 	}
@@ -204,8 +220,11 @@ func (a *App) recordSiteSearchResult(key string, ok bool, ms int, count int) {
 	}
 	if ok {
 		h.Fails = 0
+		h.StageFails = 0
 		h.LastOK = now
 		h.LastMS = ms
+		h.Stage = "search"
+		h.LongDown = false
 		if count >= 0 {
 			h.LastCount = count
 		}
@@ -213,10 +232,16 @@ func (a *App) recordSiteSearchResult(key string, ok bool, ms int, count int) {
 		h.Blocked = false
 	} else {
 		h.Fails++
+		h.StageFails++
 		h.LastFail = now
+		h.Stage = "search"
 		h.TotalFail++
 		if h.Fails >= 2 {
 			h.Blocked = true
+		}
+		if h.Fails >= xptxLongFailThreshold {
+			h.LongDown = true
+			h.LongDownAt = now
 		}
 	}
 	a.xptx.mu.Unlock()

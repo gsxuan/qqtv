@@ -328,6 +328,10 @@ func (a *App) registerAPI(mux *http.ServeMux) {
 		writeJSON(w, 200, map[string]any{"ok": true, "version": appVersion, "time": time.Now().Format(time.RFC3339), "titles": t, "sources": s, "skills": k})
 	})
 	mux.HandleFunc("GET /api/monitor", a.handleMonitor)
+	a.registerHealthAPI(mux)
+	a.registerSpeedTestAPI(mux)
+	a.registerStatsAPI(mux)
+	a.registerThumbnailAPI(mux)
 
 	mux.HandleFunc("GET /api/catalog", func(w http.ResponseWriter, r *http.Request) {
 		dev := a.scopedDeviceID(r, "")

@@ -154,8 +154,9 @@ func pinyinMatchScore(title, query string) int {
 }
 
 func titleDirectMatchScore(candidate, query string) int {
-	cn := canonTitle(candidate)
-	q := canonTitle(query)
+	// 跨繁简归一：候选与查询都转简体后再比较，让繁体片名能命中简体关键词。
+	cn := canonTitle(toSimplified(candidate))
+	q := canonTitle(toSimplified(query))
 	if cn == "" || q == "" {
 		return 0
 	}
@@ -188,6 +189,10 @@ func titleDirectMatchScore(candidate, query string) int {
 
 func titleMatchCandidates(t *Title, meta *MetaInfo) []string {
 	cands := []string{t.Title, t.OriginalTitle}
+	// 台译片名桥接：若命中对照表，追加陆源规范名。
+	if bridged := bridgeTitle(t.Title); bridged != "" && bridged != canonTitle(t.Title) {
+		cands = append(cands, bridged)
+	}
 	if meta != nil {
 		cands = append(cands, meta.OriginalTitle)
 		cands = append(cands, meta.Aliases...)

@@ -30,6 +30,7 @@ func (a *App) applySiteOverrides() {
 }
 
 type siteHealthView struct {
+	Key           string `json:"key,omitempty"`
 	Fails         int    `json:"fails"`
 	LastFail      string `json:"lastFail,omitempty"`
 	LastOK        string `json:"lastOk,omitempty"`
@@ -40,6 +41,10 @@ type siteHealthView struct {
 	Blocked       bool   `json:"blocked"`
 	Skipped       bool   `json:"skipped"`
 	SkipRemainSec int    `json:"skipRemainSec,omitempty"`
+	Stage         string `json:"stage,omitempty"`
+	Level         int    `json:"level,omitempty"`
+	LongDown      bool   `json:"longDown"`
+	ManualHold    bool   `json:"manualHold"`
 }
 
 func (a *App) handleSitesList(w http.ResponseWriter, r *http.Request) {
@@ -83,14 +88,19 @@ func (a *App) handleSitesList(w http.ResponseWriter, r *http.Request) {
 				hv.TotalOK = h.TotalOK
 				hv.TotalFail = h.TotalFail
 				hv.Blocked = h.Blocked
+				tier := siteHealthTier(h, now)
+				hv.Stage = tier.Stage
+				hv.Level = tier.Level
+				hv.LongDown = tier.LongDown
+				hv.ManualHold = tier.ManualHold
 				if !h.LastOK.IsZero() {
 					hv.LastOK = h.LastOK.Format(time.RFC3339)
 				}
 				if !h.LastFail.IsZero() {
 					hv.LastFail = h.LastFail.Format(time.RFC3339)
-					if h.Fails >= 2 && now.Sub(h.LastFail) < xptxFailSkipWindow {
+					if skip, remain := siteHealthSkip(h, now); skip {
 						hv.Skipped = true
-						hv.SkipRemainSec = int((xptxFailSkipWindow - now.Sub(h.LastFail)).Seconds())
+						hv.SkipRemainSec = remain
 					}
 				}
 			}

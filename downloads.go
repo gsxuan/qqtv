@@ -719,59 +719,111 @@ func (a *App) downloadHLS(ctx context.Context, task *DownloadTask) (string, erro
 	if err != nil {
 		return "", err
 	}
-	lastSave := time.Now()
 	var totalBytes int64
-	for i, u := range uris {
-		if ctx.Err() != nil {
-			return "", ctx.Err()
-		}
+	// 多线程并发下载分片（worker pool），显著提升 HLS 下载速度。
+	// 已完成的分片（断点续传）跳过，失败的分片在并发过程中记录首个错误。
+	const segConcurrency = 6
+	type segJob struct {
+		i int
+		u string
+	}
+	type segResult struct {
+		i   int
+		n   int64
+		err error
+	}
+	jobs := make(chan segJob)
+	results := make(chan segResult, segConcurrency)
+	var wg sync.WaitGroup
+	// 先统计已存在的分片大小。
+	existingBytes := int64(0)
+	for i := range uris {
 		segPath := filepath.Join(dir, fmt.Sprintf("seg_%05d.ts", i))
 		if st, serr := os.Stat(segPath); serr == nil && st.Size() > 0 {
-			totalBytes += st.Size()
-		} else {
-			req, rerr := a.newDownloadRequest(ctx, u, headers)
-			if rerr != nil {
-				return "", rerr
-			}
-			resp, derr := a.gw.client.Do(req)
-			if derr != nil {
-				return "", fmt.Errorf("分片 %d 下载失败: %v", i+1, derr)
-			}
-			if resp.StatusCode >= 400 {
-				resp.Body.Close()
-				return "", fmt.Errorf("分片 %d 返回 HTTP %d", i+1, resp.StatusCode)
-			}
-			f, ferr := os.Create(segPath)
-			if ferr != nil {
-				resp.Body.Close()
-				return "", ferr
-			}
-			n, cerr := io.Copy(f, io.LimitReader(resp.Body, (128<<20)+1))
-			resp.Body.Close()
-			closeErr := f.Close()
-			if cerr != nil || closeErr != nil || n > 128<<20 {
-				_ = os.Remove(segPath)
-				if cerr != nil {
-					return "", cerr
-				}
-				if closeErr != nil {
-					return "", closeErr
-				}
-				return "", fmt.Errorf("分片超过 128 MiB")
-			}
-			totalBytes += n
+			existingBytes += st.Size()
 		}
-		task.DoneSegments, task.Bytes = i+1, totalBytes
-		if time.Since(lastSave) >= 2*time.Second || i == len(uris)-1 {
-			lastSave = time.Now()
-			if cp := a.db.GetDownload(task.ID); cp != nil && cp.Status == "running" {
-				cp.DoneSegments = i + 1
-				cp.TotalSegments = len(uris)
-				cp.Bytes = totalBytes
-				if err := a.saveDownload(cp); err != nil {
-					return "", err
+	}
+	totalBytes = existingBytes
+	for w := 0; w < segConcurrency; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for job := range jobs {
+				segPath := filepath.Join(dir, fmt.Sprintf("seg_%05d.ts", job.i))
+				if st, serr := os.Stat(segPath); serr == nil && st.Size() > 0 {
+					results <- segResult{i: job.i, n: st.Size()}
+					continue
 				}
+				req, rerr := a.newDownloadRequest(ctx, job.u, headers)
+				if rerr != nil {
+					results <- segResult{i: job.i, err: rerr}
+					continue
+				}
+				resp, derr := a.gw.client.Do(req)
+				if derr != nil {
+					results <- segResult{i: job.i, err: fmt.Errorf("分片 %d 下载失败: %v", job.i+1, derr)}
+					continue
+				}
+				if resp.StatusCode >= 400 {
+					resp.Body.Close()
+					results <- segResult{i: job.i, err: fmt.Errorf("分片 %d 返回 HTTP %d", job.i+1, resp.StatusCode)}
+					continue
+				}
+				f, ferr := os.Create(segPath)
+				if ferr != nil {
+					resp.Body.Close()
+					results <- segResult{i: job.i, err: ferr}
+					continue
+				}
+				n, cerr := io.Copy(f, io.LimitReader(resp.Body, (128<<20)+1))
+				resp.Body.Close()
+				closeErr := f.Close()
+				if cerr != nil || closeErr != nil || n > 128<<20 {
+					_ = os.Remove(segPath)
+					if cerr != nil {
+						results <- segResult{i: job.i, err: cerr}
+					} else if closeErr != nil {
+						results <- segResult{i: job.i, err: closeErr}
+					} else {
+						results <- segResult{i: job.i, err: fmt.Errorf("分片超过 128 MiB")}
+					}
+					continue
+				}
+				results <- segResult{i: job.i, n: n}
 			}
+		}()
+	}
+	go func() {
+		for i, u := range uris {
+			jobs <- segJob{i: i, u: u}
+		}
+		close(jobs)
+	}()
+	go func() {
+		wg.Wait()
+		close(results)
+	}()
+	var firstErr error
+	done := make(map[int]bool)
+	for res := range results {
+		if res.err != nil && firstErr == nil {
+			firstErr = res.err
+		}
+		if res.n > 0 && !done[res.i] {
+			done[res.i] = true
+			totalBytes += res.n
+		}
+	}
+	if firstErr != nil {
+		return "", firstErr
+	}
+	task.DoneSegments, task.Bytes = len(uris), totalBytes
+	if cp := a.db.GetDownload(task.ID); cp != nil && cp.Status == "running" {
+		cp.DoneSegments = len(uris)
+		cp.TotalSegments = len(uris)
+		cp.Bytes = totalBytes
+		if err := a.saveDownload(cp); err != nil {
+			return "", err
 		}
 	}
 	// Concatenate segments.

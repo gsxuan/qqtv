@@ -173,17 +173,20 @@ type AIRecommendItem struct {
 	Genres      []string `json:"genres,omitempty"`
 	SourceCount int      `json:"sourceCount"`
 	Reason      string   `json:"reason,omitempty"`
+	MatchScore  int      `json:"matchScore,omitempty"` // 匹配度 0-100，用于海报角标
+	Watched     bool     `json:"watched,omitempty"`    // 是否已看过（推荐时过滤/标注）
 }
 
 type AIRecommendResult struct {
-	Mode        string            `json:"mode"` // ai | fallback
-	Answer      string            `json:"answer,omitempty"`
-	Note        string            `json:"note,omitempty"`
-	Items       []AIRecommendItem `json:"items"`
-	Model       string            `json:"model,omitempty"`
-	Tokens      TokenUsage        `json:"tokens"`
-	BaseTitleID string            `json:"baseTitleId,omitempty"`
-	BaseTitle   string            `json:"baseTitle,omitempty"`
+	Mode         string            `json:"mode"` // ai | fallback
+	Answer       string            `json:"answer,omitempty"`
+	Note         string            `json:"note,omitempty"`
+	Items        []AIRecommendItem `json:"items"`
+	Model        string            `json:"model,omitempty"`
+	Tokens       TokenUsage        `json:"tokens"`
+	BaseTitleID  string            `json:"baseTitleId,omitempty"`
+	BaseTitle    string            `json:"baseTitle,omitempty"`
+	TasteProfile string            `json:"tasteProfile,omitempty"` // 品味画像摘要
 }
 
 func (a *App) recItem(t *Title, reason string) AIRecommendItem {
@@ -309,6 +312,32 @@ func (a *App) heuristicRecommend(base *Title, query string, cands []*Title, note
 		res.BaseTitleID = base.ID
 		res.BaseTitle = base.Title
 	}
+	// 观看历史：用于过滤已看过的候选，并生成品味画像。
+	watched := a.watchedTitleSet()
+	genreCount := map[string]int{}
+	for _, p := range a.db.AllProgress() {
+		if !p.Completed && p.PositionSec <= 0 {
+			continue
+		}
+		if t := a.db.GetTitle(p.TitleID); t != nil {
+			for _, g := range t.Genres {
+				genreCount[g]++
+			}
+		}
+	}
+	res.TasteProfile = tasteProfileText(genreCount)
+
+	// 过滤已看过的候选（除非片库太小，保留部分）。
+	unseen := make([]*Title, 0, len(cands))
+	for _, t := range cands {
+		if !watched[t.ID] {
+			unseen = append(unseen, t)
+		}
+	}
+	// 若过滤后不足，回退到全部候选（保证有推荐可看）。
+	if len(unseen) >= 2 {
+		cands = unseen
+	}
 	limit := 4
 	if len(cands) < limit {
 		limit = len(cands)
@@ -341,7 +370,10 @@ func (a *App) heuristicRecommend(base *Title, query string, cands []*Title, note
 				reason = "片库热门推荐"
 			}
 		}
-		res.Items = append(res.Items, a.recItem(t, reason))
+		item := a.recItem(t, reason)
+		item.MatchScore = recMatchScore(base, t)
+		item.Watched = watched[t.ID]
+		res.Items = append(res.Items, item)
 	}
 	switch {
 	case len(res.Items) == 0:
@@ -354,6 +386,82 @@ func (a *App) heuristicRecommend(base *Title, query string, cands []*Title, note
 		res.Answer = fmt.Sprintf("从片库中挑了 %d 部值得一看的影片。", len(res.Items))
 	}
 	return res
+}
+
+// watchedTitleSet 返回「已看过/在看的标题」集合（Completed 或播放进度 > 0）。
+func (a *App) watchedTitleSet() map[string]bool {
+	out := map[string]bool{}
+	for _, p := range a.db.AllProgress() {
+		if p.Completed || p.PositionSec > 0 {
+			out[p.TitleID] = true
+		}
+	}
+	return out
+}
+
+// recMatchScore 计算候选与基准片之间的匹配度（0-100），用于海报角标。
+func recMatchScore(base, t *Title) int {
+	if base == nil {
+		return 0
+	}
+	shared := sharedLabels(t.Genres, base.Genres)
+	if len(shared) == 0 {
+		shared = sharedLabels(t.Tags, base.Tags)
+	}
+	score := 0
+	if len(shared) > 0 {
+		score = 40 + min(30, len(shared)*10)
+	}
+	if len(base.Regions) > 0 && len(t.Regions) > 0 {
+		if sharedLabels(base.Regions, t.Regions) != nil {
+			score += 15
+		}
+	}
+	if base.Year > 0 && t.Year > 0 {
+		d := absInt(base.Year - t.Year)
+		if d <= 1 {
+			score += 15
+		} else if d <= 5 {
+			score += 8
+		}
+	}
+	if t.Rating > 0 && t.Rating >= 7.5 {
+		score += 10
+	}
+	if score > 100 {
+		score = 100
+	}
+	return score
+}
+
+// tasteProfileText 根据观看历史中的题材分布生成品味画像摘要。
+func tasteProfileText(genreCount map[string]int) string {
+	if len(genreCount) == 0 {
+		return ""
+	}
+	type kv struct {
+		k string
+		v int
+	}
+	arr := make([]kv, 0, len(genreCount))
+	for k, v := range genreCount {
+		if k != "" {
+			arr = append(arr, kv{k, v})
+		}
+	}
+	if len(arr) == 0 {
+		return ""
+	}
+	sort.Slice(arr, func(i, j int) bool { return arr[i].v > arr[j].v })
+	top := arr
+	if len(top) > 3 {
+		top = top[:3]
+	}
+	parts := make([]string, 0, len(top))
+	for _, g := range top {
+		parts = append(parts, g.k)
+	}
+	return "你近期偏好：" + strings.Join(parts, "、")
 }
 
 func extractJSONObject(s string) string {
@@ -459,6 +567,19 @@ func (a *AI) Recommend(ctx context.Context, titleID, query string) AIRecommendRe
 		res.BaseTitleID = base.ID
 		res.BaseTitle = base.Title
 	}
+	watched := a.app.watchedTitleSet()
+	genreCount := map[string]int{}
+	for _, p := range a.app.db.AllProgress() {
+		if !p.Completed && p.PositionSec <= 0 {
+			continue
+		}
+		if tt := a.app.db.GetTitle(p.TitleID); tt != nil {
+			for _, g := range tt.Genres {
+				genreCount[g]++
+			}
+		}
+	}
+	res.TasteProfile = tasteProfileText(genreCount)
 	seen := map[string]bool{}
 	for _, it := range parsed.Items {
 		t := candMap[strings.TrimSpace(it.TitleID)]
@@ -466,7 +587,10 @@ func (a *AI) Recommend(ctx context.Context, titleID, query string) AIRecommendRe
 			continue
 		}
 		seen[t.ID] = true
-		res.Items = append(res.Items, a.app.recItem(t, it.Reason))
+		item := a.app.recItem(t, it.Reason)
+		item.MatchScore = recMatchScore(base, t)
+		item.Watched = watched[t.ID]
+		res.Items = append(res.Items, item)
 		if len(res.Items) >= 6 {
 			break
 		}

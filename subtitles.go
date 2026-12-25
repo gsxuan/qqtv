@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -325,12 +326,19 @@ func parseDanmakuBody(raw []byte) []DanmakuItem {
 				}
 				mode, _ := strconv.Atoi(parts[1])
 				colorVal, _ := strconv.Atoi(parts[2])
+				// B 站弹幕属性：time,mode,color,time_ms,like_count,...（第 5 字段为点赞数）
+				like := 0
+				if len(parts) > 4 {
+					like, _ = strconv.Atoi(parts[4])
+				}
 				text := strings.TrimSpace(d.Text)
 				if text == "" {
 					continue
 				}
-				out = append(out, DanmakuItem{Time: round1(t), Text: trimText(text, 80), Mode: mode, Color: fmt.Sprintf("#%06x", colorVal&0xffffff)})
+				out = append(out, DanmakuItem{Time: round1(t), Text: trimText(text, 80), Mode: mode, Color: fmt.Sprintf("#%06x", colorVal&0xffffff), Like: like})
 			}
+			// 弹幕聚合：按点赞数降序（高赞弹幕优先展示）。
+			sortDanmakuByLike(out)
 			return out
 		}
 	}
@@ -363,7 +371,25 @@ func parseDanmakuBody(raw []byte) []DanmakuItem {
 		it.LogText()
 		out = append(out, it)
 	}
+	// 弹幕聚合：若源提供点赞数则按点赞降序。
+	sortDanmakuByLike(out)
 	return out
+}
+
+// sortDanmakuByLike 按点赞数降序排序（高赞弹幕优先），点赞数相同保持原顺序。
+// 仅在存在非零点赞数时才重排，避免纯时间序弹幕被打乱。
+func sortDanmakuByLike(items []DanmakuItem) {
+	hasLike := false
+	for _, it := range items {
+		if it.Like > 0 {
+			hasLike = true
+			break
+		}
+	}
+	if !hasLike {
+		return
+	}
+	sort.SliceStable(items, func(i, j int) bool { return items[i].Like > items[j].Like })
 }
 
 func (d *DanmakuItem) LogText() {

@@ -38,6 +38,8 @@ var featureDefs = []FeatureDef{
 	{Key: "meta", Group: "content", Label: "TMDB 元数据刮削", Desc: "自动或手动刮削简介、海报、评分、类型与地区。", Default: true},
 	{Key: "adblock", Group: "content", Label: "HLS 广告净化", Desc: "过滤 HLS 播放列表中的广告分片（仍受「广告净化」里的详细配置约束）。", Default: true},
 	{Key: "searchStream", Group: "content", Label: "渐进式搜索", Desc: "按源站流式返回搜索结果（SSE）；关闭后改为一次性搜索。", Default: true},
+	{Key: "sharpen", Group: "content", Label: "画质增强（锐化）", Desc: "用 WebGL 对低画质画面做实时锐化增强（FSR 思路），不挑显卡；需支持 WebGL 的浏览器。", Default: false},
+	{Key: "thumbnails", Group: "content", Label: "进度条缩略图", Desc: "拖动进度条时预览时间点画面缩略图（需浏览器支持）。", Default: false},
 }
 
 var featureIndex = func() map[string]FeatureDef {
@@ -203,6 +205,10 @@ var featureRules = []featureRule{
 	{"/api/search/stream", []string{"searchStream"}},
 	{"/api/ai/recommend", []string{"ai", "aiRecommend"}},
 	{"/api/ai/insight", []string{"ai", "aiInsight"}},
+	{"/api/health/sites", []string{"searchStream"}},
+	{"/api/speedtest", []string{"searchStream"}},
+	{"/api/stats/playback", []string{"favorites"}},
+	{"/api/thumbnails", []string{"thumbnails"}},
 }
 
 // featureMiddleware rejects requests to modules that have been switched off.

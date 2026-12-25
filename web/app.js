@@ -185,12 +185,14 @@ function fallbackEpisodeSelection(src, referenceName, progress) {
   let matched = referenceName ? uniqueEpisodeIndex(eps, referenceName) : -1;
   if (matched >= 0) return { name: eps[matched].name || referenceName, strict: true };
   let idx = -1;
-  if (progress && progress.sourceId === src.id) {
+  // 换源不断档：即使换到不同的 source，也沿用已记录剧集（按名称优先，其次索引），
+  // 而不是回退到最后一集。referenceName 优先（切换时的锚点），progress 兜底。
+  if (progress) {
     if (progress.episodeName) idx = uniqueEpisodeIndex(eps, progress.episodeName);
     if (idx < 0 && typeof progress.episodeIndex === 'number' && progress.episodeIndex >= 0 && progress.episodeIndex < eps.length) idx = progress.episodeIndex;
   }
   if (idx < 0) idx = eps.length - 1;
-  return { index: idx };
+  return { index: idx, carriedFromSource: !!(progress && progress.sourceId && progress.sourceId !== src.id && idx >= 0) };
 }
 function fmtRel(iso) {
   try {

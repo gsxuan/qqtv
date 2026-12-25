@@ -369,6 +369,7 @@ type DanmakuItem struct {
 	Text  string  `json:"text"`
 	Mode  int     `json:"mode,omitempty"`
 	Color string  `json:"color,omitempty"`
+	Like  int     `json:"like,omitempty"`
 }
 
 type DanmakuCache struct {

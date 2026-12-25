@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha1"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -154,9 +155,15 @@ func (a *App) handleImportTVBox(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true, "skillId": skillID, "name": name, "imported": len(outSites), "skipped": skipped})
 }
 
-// handleExportTVBox exports configured XPTX sites as TVBox JSON (format=tvbox)
-// or XPTX subscription JSON (format=xptx).
+// handleExportTVBox exports configured XPTX sites as TVBox JSON (format=tvbox),
+// XPTX subscription JSON (format=xptx), or Base64-encoded subscription
+// (format=base64 / format=base64json), with CORS enabled for cross-origin readers.
 func (a *App) handleExportTVBox(w http.ResponseWriter, r *http.Request) {
+	// 允许第三方工具（TVBox 客户端 / 订阅聚合器）跨域读取订阅。
+	if origin := r.Header.Get("Origin"); origin != "" {
+		w.Header().Set("Access-Control-Allow-Origin", origin)
+		w.Header().Set("Vary", "Origin")
+	}
 	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format")))
 	if format == "" {
 		format = "tvbox"
@@ -200,13 +207,32 @@ func (a *App) handleExportTVBox(w http.ResponseWriter, r *http.Request) {
 	}
 	var payload any
 	filename := "qqtv-tvbox-sites.json"
-	if format == "xptx" {
+	base64Enc := false
+	switch format {
+	case "xptx":
 		payload = map[string]any{"sites": sites}
 		filename = "qqtv-xptx-sites.json"
-	} else {
+	case "base64", "base64json":
+		base64Enc = true
+		payload = map[string]any{"sites": sites, "parses": []any{}, "flags": []string{"qq=1"}}
+		filename = "qqtv-tvbox-sites.b64.txt"
+	default:
 		payload = map[string]any{"sites": sites, "parses": []any{}, "flags": []string{"qq=1"}}
 	}
-	b, _ := json.MarshalIndent(payload, "", "  ")
+	b, _ := json.Marshal(payload)
+	if base64Enc {
+		enc := base64.StdEncoding.EncodeToString(b)
+		if r.URL.Query().Get("download") == "1" {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+			w.WriteHeader(200)
+			_, _ = w.Write([]byte(enc))
+			return
+		}
+		writeJSON(w, 200, map[string]any{"ok": true, "format": format, "siteCount": len(sites), "base64": enc})
+		return
+	}
+	b, _ = json.MarshalIndent(payload, "", "  ")
 	if r.URL.Query().Get("download") == "1" {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
