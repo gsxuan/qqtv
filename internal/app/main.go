@@ -346,6 +346,14 @@ func (a *App) registerAPI(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /api/catalog", func(w http.ResponseWriter, r *http.Request) {
 		dev := a.scopedDeviceID(r, "")
+		// 家长控制：读取当前账号的评分上限（0 = 不限制）。
+		maxRating := 0.0
+		parentalLock := false
+		if p, ok := a.requestPrincipal(r); ok && p.ParentalLock && p.MaxRating > 0 {
+			maxRating = p.MaxRating
+			parentalLock = true
+		}
+		_ = parentalLock
 		qs := r.URL.Query()
 		q := strings.TrimSpace(qs.Get("q"))
 		genre := strings.TrimSpace(qs.Get("genre"))
@@ -359,6 +367,9 @@ func (a *App) registerAPI(mux *http.ServeMux) {
 		titles := a.db.TitlesSorted()
 		items := make([]catalogItem, 0, len(titles))
 		for _, t := range titles {
+			if maxRating > 0 && t.Rating > maxRating {
+				continue
+			}
 			if yearStr != "" && strconv.Itoa(t.Year) != yearStr {
 				continue
 			}
@@ -871,6 +882,7 @@ func (a *App) registerAPI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/status", a.handleAuthStatus)
 	mux.HandleFunc("POST /api/auth/login", a.handleAuthLogin)
 	mux.HandleFunc("POST /api/auth/setup", a.handleAuthSetup)
+	mux.HandleFunc("POST /api/auth/signup", a.handleSignup)
 	mux.HandleFunc("POST /api/auth/logout", a.handleAuthLogout)
 	mux.HandleFunc("POST /api/auth/password", a.handleAuthPassword)
 	mux.HandleFunc("/api/auth/token", a.handleAuthToken)
@@ -925,6 +937,8 @@ func (a *App) registerAPI(mux *http.ServeMux) {
 	mux.HandleFunc("/api/meta/config", a.handleMetaConfig)
 	mux.HandleFunc("POST /api/meta/enrich", a.handleMetaEnrich)
 	mux.HandleFunc("POST /api/meta/nfo", a.handleNFOExport)
+	mux.HandleFunc("GET /api/transcode/status", a.handleTranscodeStatus)
+	a.registerBangumiAPI(mux)
 	mux.HandleFunc("/api/subtitles", a.handleSubtitles)
 	mux.HandleFunc("DELETE /api/subtitles/{id}", a.handleSubtitles)
 	mux.HandleFunc("GET /api/subtitles/file/{id}", a.handleSubtitleFile)

@@ -37,6 +37,10 @@ type UserAccount struct {
 	TokenVersion string `json:"tokenVersion,omitempty"`
 	CreatedAt    string `json:"createdAt,omitempty"`
 	UpdatedAt    string `json:"updatedAt,omitempty"`
+	// 家长控制：最大可看评分（0 表示不限制）。评分高于该值的影片对该用户隐藏。
+	MaxRating    float64 `json:"maxRating,omitempty"`
+	// 家长控制：是否启用内容分级限制。
+	ParentalLock bool    `json:"parentalLock,omitempty"`
 }
 
 type SecurityConfig struct {
@@ -54,6 +58,8 @@ type SecurityConfig struct {
 	LoginMaxFails        int                     `json:"loginMaxFails,omitempty"`
 	LoginBanDays         int                     `json:"loginBanDays,omitempty"`
 	LoginBans            map[string]int64        `json:"loginBans,omitempty"`
+	// 是否允许用户自助注册普通账号（默认关闭，仅管理员可建号）。
+	AllowSignup          bool                    `json:"allowSignup,omitempty"`
 	UpdatedAt            string                  `json:"updatedAt,omitempty"`
 	Users                map[string]*UserAccount `json:"users,omitempty"`
 }

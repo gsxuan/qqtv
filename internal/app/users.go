@@ -103,12 +103,14 @@ func userAccountView(u *UserAccount) map[string]any {
 		return nil
 	}
 	return map[string]any{
-		"username":  u.Username,
-		"role":      u.Role,
-		"isAdmin":   u.Role == UserRoleAdmin,
-		"disabled":  u.Disabled,
-		"createdAt": u.CreatedAt,
-		"updatedAt": u.UpdatedAt,
+		"username":     u.Username,
+		"role":         u.Role,
+		"isAdmin":      u.Role == UserRoleAdmin,
+		"disabled":     u.Disabled,
+		"createdAt":    u.CreatedAt,
+		"updatedAt":    u.UpdatedAt,
+		"maxRating":    u.MaxRating,
+		"parentalLock": u.ParentalLock,
 	}
 }
 
@@ -223,9 +225,11 @@ func (a *App) handleUserAccount(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodPost:
 		var body struct {
-			Role     string `json:"role"`
-			Disabled *bool  `json:"disabled"`
-			Password string `json:"password"`
+			Role         string   `json:"role"`
+			Disabled     *bool    `json:"disabled"`
+			Password     string   `json:"password"`
+			MaxRating    *float64 `json:"maxRating"`
+			ParentalLock *bool    `json:"parentalLock"`
 		}
 		if err := decodeJSONBody(r, &body, 1<<16); err != nil {
 			writeErr(w, 400, "请求格式错误")
@@ -233,6 +237,10 @@ func (a *App) handleUserAccount(w http.ResponseWriter, r *http.Request) {
 		}
 		if body.Role != "" && body.Role != UserRoleAdmin && body.Role != UserRoleUser {
 			writeErr(w, 400, "角色只能是管理员或普通用户")
+			return
+		}
+		if body.MaxRating != nil && (*body.MaxRating < 0 || *body.MaxRating > 10) {
+			writeErr(w, 400, "评分上限需为 0-10（0 表示不限制）")
 			return
 		}
 		if body.Password != "" && (len(body.Password) < 4 || len(body.Password) > 128) {
@@ -291,6 +299,12 @@ func (a *App) handleUserAccount(w http.ResponseWriter, r *http.Request) {
 				target.TokenVersion = randomHex(8)
 			} else if newDisabled && !wasDisabled {
 				target.TokenVersion = randomHex(8)
+			}
+			if body.MaxRating != nil {
+				target.MaxRating = *body.MaxRating
+			}
+			if body.ParentalLock != nil {
+				target.ParentalLock = *body.ParentalLock
 			}
 			target.UpdatedAt = now
 			if c.Username == target.Username {

@@ -993,6 +993,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case action == "start":
 		g.serveStart(w, r, sess)
+	case action == "transcode":
+		g.serveTranscode(w, r, sess)
 	case action == "probe":
 		g.serveProbe(w, r, sess)
 	case strings.HasPrefix(action, "r/"):

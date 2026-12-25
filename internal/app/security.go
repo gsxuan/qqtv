@@ -263,10 +263,12 @@ func (a *App) newAuthToken(username string, days int) string {
 }
 
 type authPrincipal struct {
-	Username string
-	Role     string
-	IsAdmin  bool
-	ViaToken bool
+	Username     string
+	Role         string
+	IsAdmin      bool
+	ViaToken     bool
+	MaxRating    float64
+	ParentalLock bool
 }
 
 func principalForUser(sec SecurityConfig, username string) (authPrincipal, bool) {
@@ -278,7 +280,10 @@ func principalForUser(sec SecurityConfig, username string) (authPrincipal, bool)
 	if role != UserRoleAdmin {
 		role = UserRoleUser
 	}
-	return authPrincipal{Username: username, Role: role, IsAdmin: role == UserRoleAdmin}, true
+	return authPrincipal{
+		Username: username, Role: role, IsAdmin: role == UserRoleAdmin,
+		MaxRating: user.MaxRating, ParentalLock: user.ParentalLock,
+	}, true
 }
 
 func apiTokenMatches(sec SecurityConfig, r *http.Request) bool {
@@ -895,6 +900,7 @@ func (a *App) securityView() map[string]any {
 		"loginMaxFails":        maxFails,
 		"loginBanDays":         banDays,
 		"loginBans":            activeLoginBanViews(sec, time.Now()),
+		"allowSignup":          sec.AllowSignup,
 		"updatedAt":            sec.UpdatedAt,
 	}
 }
@@ -923,6 +929,7 @@ func (a *App) handleSecurityConfig(w http.ResponseWriter, r *http.Request) {
 		MaxStreams           *int     `json:"maxStreams"`
 		LoginMaxFails        *int     `json:"loginMaxFails"`
 		LoginBanDays         *int     `json:"loginBanDays"`
+		AllowSignup          *bool    `json:"allowSignup"`
 		UnbanIP              string   `json:"unbanIp"`
 		ClearLoginBans       bool     `json:"clearLoginBans"`
 		ClearAPIToken        bool     `json:"clearApiToken"`
@@ -1028,6 +1035,9 @@ func (a *App) handleSecurityConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		if body.LoginBanDays != nil {
 			c.LoginBanDays = *body.LoginBanDays
+		}
+		if body.AllowSignup != nil {
+			c.AllowSignup = *body.AllowSignup
 		}
 		if unbanIP != "" {
 			delete(c.LoginBans, unbanIP)
@@ -1146,7 +1156,7 @@ func (a *App) securityMiddleware(next http.Handler) http.Handler {
 		p := r.URL.Path
 		needsAuth := strings.HasPrefix(p, "/api/") || p == "/metrics"
 		if needsAuth {
-			public := p == "/api/auth/status" || p == "/api/auth/login" || p == "/api/auth/setup" || p == "/api/auth/logout" || p == "/api/health"
+			public := p == "/api/auth/status" || p == "/api/auth/login" || p == "/api/auth/setup" || p == "/api/auth/signup" || p == "/api/auth/logout" || p == "/api/health"
 			if !public {
 				sec := a.authSecurity()
 				principal, ok := authPrincipalWithSecurity(sec, r)
