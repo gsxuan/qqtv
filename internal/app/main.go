@@ -346,14 +346,17 @@ func (a *App) registerAPI(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /api/catalog", func(w http.ResponseWriter, r *http.Request) {
 		dev := a.scopedDeviceID(r, "")
-		// 家长控制：读取当前账号的评分上限（0 = 不限制）。
+		// 家长控制：读取当前账号的评分上限与内容分级上限（0/空 = 不限制）。
 		maxRating := 0.0
-		parentalLock := false
-		if p, ok := a.requestPrincipal(r); ok && p.ParentalLock && p.MaxRating > 0 {
-			maxRating = p.MaxRating
-			parentalLock = true
+		maxContentRating := ""
+		if p, ok := a.requestPrincipal(r); ok && p.ParentalLock {
+			if p.MaxRating > 0 {
+				maxRating = p.MaxRating
+			}
+			if p.MaxContentRating != "" {
+				maxContentRating = p.MaxContentRating
+			}
 		}
-		_ = parentalLock
 		qs := r.URL.Query()
 		q := strings.TrimSpace(qs.Get("q"))
 		genre := strings.TrimSpace(qs.Get("genre"))
@@ -369,6 +372,11 @@ func (a *App) registerAPI(mux *http.ServeMux) {
 		for _, t := range titles {
 			if maxRating > 0 && t.Rating > maxRating {
 				continue
+			}
+			if maxContentRating != "" {
+				if meta := a.db.GetMetaInfo(t.ID); meta != nil && meta.ContentRating != "" && !contentAllowed(meta.ContentRating, maxContentRating) {
+					continue
+				}
 			}
 			if yearStr != "" && strconv.Itoa(t.Year) != yearStr {
 				continue

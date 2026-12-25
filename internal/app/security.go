@@ -263,12 +263,13 @@ func (a *App) newAuthToken(username string, days int) string {
 }
 
 type authPrincipal struct {
-	Username     string
-	Role         string
-	IsAdmin      bool
-	ViaToken     bool
-	MaxRating    float64
-	ParentalLock bool
+	Username         string
+	Role             string
+	IsAdmin          bool
+	ViaToken         bool
+	MaxRating        float64
+	ParentalLock     bool
+	MaxContentRating string
 }
 
 func principalForUser(sec SecurityConfig, username string) (authPrincipal, bool) {
@@ -283,6 +284,7 @@ func principalForUser(sec SecurityConfig, username string) (authPrincipal, bool)
 	return authPrincipal{
 		Username: username, Role: role, IsAdmin: role == UserRoleAdmin,
 		MaxRating: user.MaxRating, ParentalLock: user.ParentalLock,
+		MaxContentRating: user.MaxContentRating,
 	}, true
 }
 

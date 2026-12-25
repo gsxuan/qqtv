@@ -196,13 +196,28 @@ func (a *App) enrichTitle(ctx context.Context, titleID string, force bool) (*Met
 				Title string `json:"title"`
 			} `json:"results"`
 		} `json:"alternative_titles"`
+		// 电影：release_dates 按地区返回分级；剧集：content_ratings 返回分级。
+		ReleaseDates struct {
+			Results []struct {
+				ISO3166  string `json:"iso_3166_1"`
+				ReleaseDates []struct {
+					Certification string `json:"certification"`
+				} `json:"release_dates"`
+			} `json:"results"`
+		} `json:"release_dates"`
+		ContentRatings struct {
+			Results []struct {
+				ISO3166 string `json:"iso_3166_1"`
+				Rating  string `json:"rating"`
+			} `json:"results"`
+		} `json:"content_ratings"`
 	}
 	detailPath := "/movie/" + strconv.Itoa(pick.ID)
 	if mediaType == "tv" {
 		detailPath = "/tv/" + strconv.Itoa(pick.ID)
 	}
 	dp := url.Values{}
-	dp.Set("append_to_response", "alternative_titles")
+	dp.Set("append_to_response", "alternative_titles,release_dates,content_ratings")
 	if err := a.tmdbGet(ctx, detailPath, dp, &detail); err != nil {
 		// Fall back to search result fields.
 		detail.Overview = pick.Overview
@@ -294,6 +309,8 @@ func (a *App) enrichTitle(ctx context.Context, titleID string, force bool) (*Met
 	if info.OriginalTitle != "" {
 		addAlias(info.OriginalTitle)
 	}
+	// 内容分级：电影取 release_dates，剧集取 content_ratings，优先中国（CN）再美国（US）再任意。
+	info.ContentRating = pickContentRating(detail.ReleaseDates.Results, detail.ContentRatings.Results)
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}

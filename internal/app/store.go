@@ -41,6 +41,8 @@ type UserAccount struct {
 	MaxRating    float64 `json:"maxRating,omitempty"`
 	// 家长控制：是否启用内容分级限制。
 	ParentalLock bool    `json:"parentalLock,omitempty"`
+	// 家长控制：最大允许的内容分级（如 "PG-13"、"TV-14"，空表示不按分级限制）。
+	MaxContentRating string `json:"maxContentRating,omitempty"`
 }
 
 type SecurityConfig struct {
@@ -354,6 +356,7 @@ type MetaInfo struct {
 	OriginalTitle string    `json:"originalTitle,omitempty"`
 	Aliases       []string  `json:"aliases,omitempty"`
 	ReleaseDate   string    `json:"releaseDate,omitempty"`
+	ContentRating string    `json:"contentRating,omitempty"` // 内容分级，如 G / PG / R / TV-14 / 12+ 等
 	Source        string    `json:"source,omitempty"`
 	MissAt        time.Time `json:"missAt,omitempty"`
 	UpdatedAt     time.Time `json:"updatedAt,omitempty"`

@@ -111,6 +111,7 @@ func userAccountView(u *UserAccount) map[string]any {
 		"updatedAt":    u.UpdatedAt,
 		"maxRating":    u.MaxRating,
 		"parentalLock": u.ParentalLock,
+		"maxContentRating": u.MaxContentRating,
 	}
 }
 
@@ -225,11 +226,12 @@ func (a *App) handleUserAccount(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodPost:
 		var body struct {
-			Role         string   `json:"role"`
-			Disabled     *bool    `json:"disabled"`
-			Password     string   `json:"password"`
-			MaxRating    *float64 `json:"maxRating"`
-			ParentalLock *bool    `json:"parentalLock"`
+			Role             string   `json:"role"`
+			Disabled         *bool    `json:"disabled"`
+			Password         string   `json:"password"`
+			MaxRating        *float64 `json:"maxRating"`
+			ParentalLock     *bool    `json:"parentalLock"`
+			MaxContentRating *string  `json:"maxContentRating"`
 		}
 		if err := decodeJSONBody(r, &body, 1<<16); err != nil {
 			writeErr(w, 400, "请求格式错误")
@@ -305,6 +307,9 @@ func (a *App) handleUserAccount(w http.ResponseWriter, r *http.Request) {
 			}
 			if body.ParentalLock != nil {
 				target.ParentalLock = *body.ParentalLock
+			}
+			if body.MaxContentRating != nil {
+				target.MaxContentRating = strings.TrimSpace(*body.MaxContentRating)
 			}
 			target.UpdatedAt = now
 			if c.Username == target.Username {
