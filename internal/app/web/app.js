@@ -1208,7 +1208,8 @@ function renderHomeExtras() {
 </section>${categoriesHTML}`;
       bindHotRowTracks(hotEl);
     } else if (S.hotLoading) {
-      hotEl.innerHTML = `<div class="section-head"><h2>最近热播</h2><span class="sub">正在从在线源站获取热播…</span></div><div class="loading"><span class="spinner"></span> 聚合在线源站最新内容</div>`;
+      hotEl.innerHTML = `<div class="section-head"><h2>最近热播</h2><span class="sub">正在从在线源站获取热播…</span></div>
+      <div class="hot-skeleton">${'<div class="hot-skeleton-card"><div class="hot-skeleton-cover"></div><div class="hot-skeleton-line"></div><div class="hot-skeleton-line short"></div></div>'.repeat(10)}</div>`;
     } else if (S.hotError) {
       hotEl.innerHTML = `<div class="section-head"><h2>最近热播</h2><span class="sub">在线源站暂无可用热播，稍后自动重试</span></div>`;
     } else {

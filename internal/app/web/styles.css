@@ -4701,3 +4701,21 @@ body.fx-auth-locked #player-root { display: none; }
 .fx-cmd-item { padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
 .fx-cmd-item:hover { background: var(--muted, #f2f2f2); }
 .fx-cmd-empty { padding: 12px; font-size: 13px; color: var(--muted-foreground, #888); text-align: center; }
+
+/* ===== 首页骨架屏（提升首屏感知速度） ===== */
+.hot-skeleton { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; padding: 8px 0 16px; }
+.hot-skeleton-card { display: flex; flex-direction: column; gap: 10px; }
+.hot-skeleton-cover { aspect-ratio: 2 / 3; border-radius: 12px; background: var(--muted, #ececf0); position: relative; overflow: hidden; }
+.hot-skeleton-cover::after,
+.hot-skeleton-line::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+  transform: translateX(-100%);
+  animation: skeleton-shimmer 1.4s infinite;
+}
+.hot-skeleton-line { height: 13px; border-radius: 6px; background: var(--muted, #ececf0); position: relative; overflow: hidden; }
+.hot-skeleton-line.short { width: 55%; }
+@keyframes skeleton-shimmer { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .hot-skeleton-cover::after, .hot-skeleton-line::after { animation: none; }
+}
