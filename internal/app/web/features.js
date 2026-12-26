@@ -7361,7 +7361,7 @@ fxBootAuth('boot');
         const res = await api('/api/search/suggest?q=' + encodeURIComponent(v));
         const items = res && Array.isArray(res.items) ? res.items : [];
         if (items.length) {
-          body.innerHTML = items.slice(0, 8).map((it) => `<div class="fx-cmd-item" data-fx-cmd-open="${esc(it.title || it.titleId || '')}">${esc(it.title || it.titleId || '')}${it.year ? ' <span style="opacity:.6">' + esc(it.year) + '</span>' : ''}</div>`).join('');
+          body.innerHTML = items.slice(0, 8).map((it) => `<div class="fx-cmd-item" data-fx-cmd-id="${esc(it.titleId || '')}" data-fx-cmd-open="${esc(it.title || '')}">${esc(it.title || it.titleId || '')}${it.year ? ' <span style="opacity:.6">' + esc(it.year) + '</span>' : ''}</div>`).join('');
         } else {
           body.innerHTML = '<div class="fx-cmd-empty">无匹配建议，回车直接搜索</div>';
         }
@@ -7370,9 +7370,14 @@ fxBootAuth('boot');
     body.addEventListener('click', (e) => {
       const it = e.target.closest('[data-fx-cmd-open]');
       if (!it) return;
+      const id = it.getAttribute('data-fx-cmd-id');
       const v = it.getAttribute('data-fx-cmd-open');
       close();
-      if (typeof goSearch === 'function') goSearch(v);
+      if (id) {
+        try { location.hash = '#/t/' + encodeURIComponent(id); } catch (err) { if (typeof goSearch === 'function') goSearch(v); }
+      } else if (typeof goSearch === 'function') {
+        goSearch(v);
+      }
     });
   }
   function toggle() {
