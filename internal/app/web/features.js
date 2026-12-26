@@ -3563,6 +3563,7 @@ function fxEnhancePlayer(opts) {
       dm.items = (res.items || []).slice().sort((a, b) => (Number(a.time) || 0) - (Number(b.time) || 0));
       dm.loaded = true;
       if (dmBtn) dmBtn.textContent = dm.items.length ? `弹幕 ${dm.items.length}` : '弹幕';
+      fxDmDensityDraw(v, dm);
     }
   };
   if (dm.on && dmLayer) {
@@ -3611,6 +3612,68 @@ function fxEnhancePlayer(opts) {
     }
   };
   const dmText = (note) => { const n = document.getElementById('fx-dm-panel-note'); if (n) n.textContent = note || ''; };
+
+  // ---- 弹幕密度曲线（小幕式：时间轴弹幕分布柱状图）----
+  const dmDensityEl = (() => {
+    if (!layer) return null;
+    const wrap = document.createElement('div');
+    wrap.className = 'fx-dm-density';
+    wrap.id = 'fx-dm-density';
+    wrap.hidden = true;
+    const cv = document.createElement('canvas');
+    cv.height = 40; // 2x 高分屏
+    wrap.appendChild(cv);
+    stageEl.insertBefore(wrap, layer.nextSibling);
+    return wrap;
+  })();
+  function fxDmDensityDraw(v, dm) {
+    if (!dmDensityEl || !dm.on || !dm.items || !dm.items.length) { if (dmDensityEl) dmDensityEl.hidden = true; return; }
+    const dur = Number(v.duration);
+    if (!(dur > 0)) return;
+    const bins = 120;
+    const counts = new Array(bins).fill(0);
+    let max = 0;
+    for (const it of dm.items) {
+      const t = Number(it.time) || 0;
+      const b = Math.min(bins - 1, Math.max(0, Math.floor(t / dur * bins)));
+      counts[b]++;
+      if (counts[b] > max) max = counts[b];
+    }
+    if (!max) { dmDensityEl.hidden = true; return; }
+    dm._density = { counts, max, bins, dur };
+    dmDensityEl.hidden = false;
+    fxDmDensityRender(v, dm);
+  }
+  function fxDmDensityRender(v, dm) {
+    const d = dm && dm._density;
+    if (!dmDensityEl || !d || dmDensityEl.hidden) return;
+    const cv = dmDensityEl.querySelector('canvas');
+    const w = dmDensityEl.clientWidth || 1;
+    if (!cv || w <= 0) return;
+    cv.width = Math.max(1, Math.floor(w * 2));
+    const h = cv.height;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, cv.width, h);
+    const bw = cv.width / d.bins;
+    const color = getComputedStyle(document.body).getPropertyValue('--viz-series-1') || '#3b82f6';
+    for (let i = 0; i < d.bins; i++) {
+      const bh = (d.counts[i] / d.max) * (h - 6);
+      if (bh <= 0) continue;
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.35 + 0.65 * (d.counts[i] / d.max);
+      ctx.fillRect(i * bw + 0.5, h - bh - 3, Math.max(1, bw - 1), bh);
+    }
+    ctx.globalAlpha = 1;
+    const t = Number(v.currentTime) || 0;
+    const ratio = Math.min(1, Math.max(0, t / d.dur));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ratio * cv.width - 1, 0, 2, h);
+  }
+  function fxDmDensityHighlight(v, dm) {
+    if (!dmDensityEl || dmDensityEl.hidden) return;
+    fxDmDensityRender(v, dm);
+  }
   const dmPanelBtn = document.getElementById('fx-p-dmsend');
   if (dmPanelBtn) dmPanelBtn.onclick = (e) => {
     e.stopPropagation();
@@ -3680,6 +3743,7 @@ function fxEnhancePlayer(opts) {
   on('timeupdate', () => {
     if (!P.open || P.video !== v) return;
     if (dm.on && !isLive) dmTick(v.currentTime || 0);
+    fxDmDensityHighlight(v, dm);
   });
 }
 

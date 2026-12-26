@@ -4719,3 +4719,7 @@ body.fx-auth-locked #player-root { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .hot-skeleton-cover::after, .hot-skeleton-line::after { animation: none; }
 }
+
+/* ===== 弹幕密度曲线（小幕式：进度条上弹幕时间分布） ===== */
+.fx-dm-density { position: absolute; left: 0; right: 0; bottom: 56px; height: 20px; pointer-events: none; z-index: 6; opacity: .9; }
+.fx-dm-density canvas { width: 100%; height: 100%; display: block; }
