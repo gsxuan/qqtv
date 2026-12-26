@@ -7,7 +7,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags "-s -w" -o /out/qqtv .
 
 # ---- runtime stage ----
 FROM node:22-alpine
-RUN apk add --no-cache ca-certificates tzdata wget && mkdir -p /data && chown node:node /data
+RUN apk add --no-cache ca-certificates tzdata wget ffmpeg && mkdir -p /data && chown node:node /data
 ENV TZ=Asia/Shanghai
 WORKDIR /data
 USER node

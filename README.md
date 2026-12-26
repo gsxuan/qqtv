@@ -72,6 +72,7 @@ docker compose up -d --build
 - NAS 示例：把 `docker-compose.yml` 中的 `./data:/data` 改为 `/volume1/homes/<你的用户名>/qqtv:/data`。
 - 需要 DLNA 投屏（SSDP 组播发现）时改用 `network_mode: host`。
 - 内网 DNS 助手默认监听 `192.168.1.10`，可用环境变量 `QQTV_LAN_DNS_IP` 覆盖。
+- **转码依赖 ffmpeg**：标准 Docker 镜像已内置；若用「基础镜像 + 挂载二进制」方式部署（如 NAS 直挂 `bin/qqtv`），需自行在容器内放置 ffmpeg（可在宿主机 `bin/` 下放静态二进制再 `docker cp` 进容器，或用支持静态链接的镜像）。无 ffmpeg 时转码/缩略图功能自动降级。
 
 ### 命令行参数
 
@@ -150,7 +151,10 @@ qqtv/
 - 自动跳过片头 / 片尾，支持手动标记与智能学习（剧集级记忆）。
 - 外挂字幕：上传 SRT/VTT/ASS 等并转为浏览器可用格式，或记录外链字幕。
 - 弹幕：内置缓存、B 站 XML / JSON 解析、模板接口拉取、粘贴保存与发送；播放器弹幕层 / 透明度 / 速度等偏好。
+- 弹幕多源聚合：未配置模板接口时自动回退到「弹弹play 开放平台」按片名+集数模糊匹配拉取。
 - 离线下载：直链 MP4 与 HLS 分片合并（可选 ffmpeg），下载完成自动生成可播放资源。
+- 按需转码（可选 ffmpeg）：源流编码不兼容时经 `/g/<token>/transcode` 实时转码为 H.264/AAC；`/api/transcode/status` 探测能力。
+- 音轨切换：HLS ≥2 音轨时显示音轨选择器；A-B 循环、逐帧微调（暂停时 `,`/`.`）。
 - 倍速、画中画、投屏到 DLNA 设备。
 
 ### 直播 IPTV
